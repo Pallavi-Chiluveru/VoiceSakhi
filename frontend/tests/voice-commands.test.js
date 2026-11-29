@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { processVoiceCommand, commandResponse } from '../src/services/commandProcessor.js';
 
@@ -33,4 +33,37 @@ test('customer balance response subtracts repayments from credit', () => {
     { type: 'PAYMENT', amount: 200, customer: { name: 'Ravi' } },
   ], 'en');
   assert.match(response, /₹300/);
+});
+
+test('Telugu mixed command identifies credit amount and native customer name', () => {
+  const result = processVoiceCommand('రవి 500 రూపాయల సరుకులు తీసుకున్నాడు. అప్పుగా రాయండి.', 'te');
+  assert.equal(result.intent, 'CREDIT');
+  assert.equal(result.amount, 500);
+  assert.equal(result.customerName, 'రవి');
+});
+
+test('Telugu payment strips honorific from customer name', () => {
+  const result = processVoiceCommand('సుష్మ గారు 300 రూపాయలు చెల్లించారు.', 'te');
+  assert.equal(result.intent, 'PAYMENT');
+  assert.equal(result.amount, 300);
+  assert.equal(result.customerName, 'సుష్మ');
+});
+
+test('Telugu sales question remains a read query', () => {
+  const result = processVoiceCommand('ఈరోజు మొత్తం అమ్మకాలు ఎంత?', 'te');
+  assert.equal(result.intent, 'CHECK_SALES');
+  assert.equal(result.requiresConfirmation, false);
+});
+
+test('Telugu selection accepts English transaction words and Latin customer names', () => {
+  const result = processVoiceCommand('Ravi 500 rupees udhaar', 'te');
+  assert.equal(result.intent, 'CREDIT');
+  assert.equal(result.customerName, 'Ravi');
+  assert.equal(result.amount, 500);
+});
+
+test('Mixed English name honorific is excluded from a Telugu selected-language command', () => {
+  const result = processVoiceCommand('Sushma garu 300 rupees paid', 'te');
+  assert.equal(result.intent, 'PAYMENT');
+  assert.equal(result.customerName, 'Sushma');
 });

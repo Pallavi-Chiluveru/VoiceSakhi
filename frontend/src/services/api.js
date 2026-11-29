@@ -5,7 +5,7 @@ const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
 if (import.meta.env.PROD && !configuredApiUrl) {
   throw new Error('VITE_API_URL is required for production. Set it to the deployed backend API URL.');
 }
-const API_BASE_URL = normalizeApiBaseUrl(configuredApiUrl || 'http://localhost:5000/api');
+const API_BASE_URL = normalizeApiBaseUrl(configuredApiUrl || 'http://localhost:5001/api');
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -17,7 +17,7 @@ const api = axios.create({
 });
 
 api.interceptors.response.use((response) => response, (error) => {
-  const isProtectedRoute = window.location.pathname.match(/^\/(?:dashboard|choose-language)(?:\/|$)/);
+  const isProtectedRoute = window.location.pathname.match(/^\/(?:dashboard|choose-language|gemini-live)(?:\/|$)/);
   if (error?.response?.status === 401 && isProtectedRoute) window.dispatchEvent(new Event('voicesakhi-unauthorized'));
   return Promise.reject(error);
 });

@@ -107,6 +107,8 @@ exports.getPaymentHistory = async (req, res, next) => {
  * Validates amount, prevents overpayment, updates amountPaid, creates PAYMENT txn.
  */
 exports.recordPayment = async (req, res, next) => {
+  const rawIdempotencyKey = req.get?.('Idempotency-Key') || req.headers?.['idempotency-key'];
+  const idempotencyKey = typeof rawIdempotencyKey === 'string' ? rawIdempotencyKey.trim() : '';
   try {
     const { customerId } = req.params;
     const { amount, description, originalTranscript, detectedInputLanguage } = req.body;
@@ -116,6 +118,11 @@ exports.recordPayment = async (req, res, next) => {
         success: false,
         message: 'Invalid customer ID format.',
       });
+    }
+    if (idempotencyKey.length > 128) return res.status(400).json({ success: false, message: 'Idempotency-Key must be 128 characters or fewer.' });
+    if (idempotencyKey) {
+      const existing = await Transaction.findOne({ owner: req.user.id, type: 'PAYMENT', idempotencyKey }).populate('customer', 'name phone totalCredit amountPaid');
+      if (existing) return res.status(200).json({ success: true, message: 'Payment was already recorded.', data: { customer: existing.customer, paymentTransaction: existing } });
     }
 
     const numericAmount = Number(amount);
@@ -183,6 +190,7 @@ exports.recordPayment = async (req, res, next) => {
                 : `Udhaar repayment from ${customer.name}`,
             customer: customer._id,
             transactionDate: new Date(),
+            ...(idempotencyKey ? { idempotencyKey } : {}),
             ...(typeof originalTranscript === 'string' && originalTranscript.trim() ? { originalTranscript: originalTranscript.trim() } : {}),
             ...(detectedInputLanguage ? { detectedInputLanguage } : {}),
           },
@@ -199,6 +207,12 @@ exports.recordPayment = async (req, res, next) => {
       data: result,
     });
   } catch (error) {
+    if (error.code === 11000 && idempotencyKey) {
+      try {
+        const existing = await Transaction.findOne({ owner: req.user.id, type: 'PAYMENT', idempotencyKey }).populate('customer', 'name phone totalCredit amountPaid');
+        if (existing) return res.status(200).json({ success: true, message: 'Payment was already recorded.', data: { customer: existing.customer, paymentTransaction: existing } });
+      } catch (lookupError) { return next(lookupError); }
+    }
     return next(error);
   }
 };

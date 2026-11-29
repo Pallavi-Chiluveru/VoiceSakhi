@@ -19,9 +19,9 @@ const PATTERNS = {
     balanceQuery: /(?:बकाया|बाकी|उधार|बैलेंस)/u,
   },
   te: {
-    credit: /(?:ఉధార్|ఉధార|బాకీ|అప్పు|క్రెడిట్|బాకీగా|తీసుకున్నాడు|తీసుకుంది)/u,
-    payment: /(?:చెల్లించాడు|చెల్లించింది|చెల్లించాను|చెల్లించండి|చెల్లింపు|తిరిగి ఇచ్చాడు|తిరిగి ఇచ్చింది|కట్టాడు|కట్టింది)/u,
-    sale: /(?:అమ్మకం|అమ్మకాన్ని|అమ్మాడు|అమ్మింది|విక్రయం|నమోదు చేయండి|నమోదు చేయి)/u,
+    credit: /(?:ఉధార్|ఉధార|బాకీ|అప్పు|క్రెడిట్|బాకీగా|తీసుకున్నాడు|తీసుకుంది|తీసుకున్నారు|అప్పుగా|రాయండి|రాయాలి)/u,
+    payment: /(?:చెల్లించాడు|చెల్లించింది|చెల్లించాను|చెల్లించండి|చెల్లింపు|చెల్లించారు|తిరిగి ఇచ్చాడు|తిరిగి ఇచ్చింది|కట్టాడు|కట్టింది|కట్టారు)/u,
+    sale: /(?:అమ్మకం|అమ్మకాన్ని|అమ్మాడు|అమ్మింది|విక్రయం|నమోదు చేయండి|నమోదు చేయి|సరుకులు తీసుకున్నాడు)/u,
     salesQuery: /(?:(?:ఈరోజు|ఈ రోజు|నేటి).*(?:అమ్మకాలు|అమ్మకం)|(?:అమ్మకాలు|అమ్మకం).*(?:ఎంత|చూపించు|చెప్పు|చూడండి|చూడాలి))/u,
     creditQuery: /(?:(?:బాకీ|అప్పు|ఉధార్|చెల్లింపులు).*(?:ఎంత|చూపించు|చెప్పు|చూడండి)|(?:ఎంత).*(?:బాకీ|అప్పు)|పెండింగ్ చెల్లింపులు)/u,
     balanceQuery: /(?:బాకీ|అప్పు|ఉధార్|బ్యాలెన్స్)/u,
@@ -69,10 +69,22 @@ function findNativeCustomer(raw, language) {
   const tokens = String(raw).normalize('NFC').trim().split(/\s+/);
   const nameParts = [];
   for (const token of tokens) {
-    if (!scriptPattern.test(token) || NAME_MARKERS[language].has(token.replace(/[।,!?]+$/u, ''))) break;
-    nameParts.push(token.replace(/[।,!?]+$/u, ''));
+    const clean = token.replace(/[।,.!?]+$/u, '');
+    if (!scriptPattern.test(clean) || NAME_MARKERS[language].has(clean)) break;
+    if ((language === 'te' && ['గారు', 'గారూ'].includes(clean)) || (language === 'hi' && ['जी', 'श्री'].includes(clean))) continue;
+    nameParts.push(clean);
   }
-  return nameParts.join(' ').trim() || null;
+  if (nameParts.length) return nameParts.join(' ').trim();
+
+  // Browser recognition may transliterate names to Latin script while returning
+  // the rest of a Telugu or Hindi utterance in its selected Indic script.
+  const latinLeading = /^([A-Za-z][A-Za-z'-]*(?:\s+[A-Za-z][A-Za-z'-]*){0,2})(?=\s+(?:\d|రూ|रुप|ఉధార|అప్పు|చెల్ల|ने|को))/iu.exec(String(raw).trim());
+  if (latinLeading) {
+    const parts = latinLeading[1].trim().split(/\s+/);
+    if (['garu', 'garoo', 'ji', 'sir', 'madam'].includes(parts.at(-1).toLocaleLowerCase())) parts.pop();
+    return parts.map((part) => part.replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase())).join(' ') || null;
+  }
+  return null;
 }
 
 function makeResult(intent, language, fields = {}) {
@@ -125,23 +137,24 @@ export function parseNaturalCommand(transcript, language = 'en') {
   const raw = String(transcript || '').normalize('NFC').trim();
   if (!raw) return null;
   const lex = PATTERNS[lang];
+  const matches = (key, value) => lex[key].test(value) || (lang !== 'en' && PATTERNS.en[key].test(value));
   const customerName = lang === 'en' ? findEnglishCustomer(raw) : findNativeCustomer(raw, lang);
   const text = raw.toLocaleLowerCase();
 
-  if (lex.salesQuery.test(text)) return makeResult('CHECK_SALES', lang, { message: VOICE_TEXT[lang].saleQuery({ amount: '…', count: '…' }) });
-  if (customerName && lex.balanceQuery.test(text) && !lex.payment.test(text) && !(lex.credit.test(text) && getAmount(raw))) {
+  if (matches('salesQuery', text)) return makeResult('CHECK_SALES', lang, { message: VOICE_TEXT[lang].saleQuery({ amount: '…', count: '…' }) });
+  if (customerName && matches('balanceQuery', text) && !matches('payment', text) && !(matches('credit', text) && getAmount(raw))) {
     return makeResult('CHECK_CUSTOMER_BALANCE', lang, { customerName, message: VOICE_TEXT[lang].balance({ customer: customerName, amount: '…' }) });
   }
-  if (lex.creditQuery.test(text)) return makeResult('CHECK_CREDIT', lang, { message: VOICE_TEXT[lang].creditQuery({ amount: '…' }) });
+  if (matches('creditQuery', text)) return makeResult('CHECK_CREDIT', lang, { message: VOICE_TEXT[lang].creditQuery({ amount: '…' }) });
 
   const amount = getAmount(raw);
   if (!amount) return null;
-  if (lex.payment.test(text)) {
+  if (matches('payment', text)) {
     return customerName
       ? makeTransaction('PAYMENT', lang, amount, customerName, raw)
       : makeResult('UNKNOWN', lang, { message: VOICE_TEXT[lang].paymentCustomerRequired });
   }
-  if (lex.credit.test(text)) return makeTransaction('CREDIT', lang, amount, customerName, raw);
-  if (lex.sale.test(text)) return makeTransaction('SALE', lang, amount, customerName, raw);
+  if (matches('credit', text)) return makeTransaction('CREDIT', lang, amount, customerName, raw);
+  if (matches('sale', text)) return makeTransaction('SALE', lang, amount, customerName, raw);
   return null;
 }

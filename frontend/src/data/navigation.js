@@ -6,6 +6,7 @@ import {
   Wallet,
   History,
   Boxes,
+  AudioWaveform,
 } from 'lucide-react';
 
 export const NAV_ITEMS = [
@@ -17,4 +18,5 @@ export const NAV_ITEMS = [
   { id: 'payments', label: 'Payments', translationKey: 'payments', icon: Wallet },
   { id: 'history', label: 'Transaction History', translationKey: 'history', icon: History },
   { id: 'inventory', label: 'Inventory', translationKey: 'inventory', icon: Boxes },
+  { id: 'gemini-live', label: 'AI Business Analyst', translationKey: 'geminiLive', icon: AudioWaveform },
 ];

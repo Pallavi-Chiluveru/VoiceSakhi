@@ -27,8 +27,13 @@ Set these variables in Render:
 | `JWT_SECRET` | Random secret of at least 32 characters |
 | `COOKIE_SAME_SITE` | `none` for the separate HTTPS Vercel and Render origins |
 | `CORS_ORIGINS` | Exact Vercel origin(s), comma-separated, with scheme and host only |
+| `GEMINI_API_KEY` | Private Google AI Studio API key (server-side only) |
+| `GEMINI_LIVE_MODEL` | Optional Live model override; defaults to `gemini-3.8-live` |
+| `GEMINI_ANALYST_MODEL` | Optional text model override; defaults to `gemini-3.8-flash`, with `gemini-3.5-flash-lite` fallback on provider overload |
 
 The service binds to `0.0.0.0` and uses the platform-provided `PORT`. In production, loopback origins are filtered from the CORS allowlist. Do not add localhost to the Render production settings. Do not use a wildcard origin with credentialed requests. If Vercel preview deployments need API access, list only the specific preview origins that should be trusted.
+
+The Live Agent uses an authenticated WebSocket at `/api/agent/live` and requires the existing secure `voicesakhi_token` cookie. Host the backend on a persistent Render Web Service; do not move it to a serverless function that cannot retain WebSocket sessions. The Gemini key must never be added to Vercel or any `VITE_*` setting. The Live Assistant keeps its existing confirmed transaction workflow; the Business Analyst uses authenticated, read-only tools at `/api/agent/analysis/chat` and cannot write sales, payments, customers, or inventory.
 
 After configuring the service, wait for the deployment and check `https://<render-service>/api/health`. It should return HTTP 200 and `database: "connected"`. It returns 503 until MongoDB is connected.
 

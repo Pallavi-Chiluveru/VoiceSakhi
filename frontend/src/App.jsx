@@ -20,6 +20,7 @@ import Payments from './pages/Payments';
 import SalesAnalytics from './pages/Sales';
 import TransactionHistory from './pages/TransactionHistory';
 import Inventory from './pages/Inventory';
+import GeminiLivePage from './pages/GeminiLive';
 import {
   SalesView,
   VoiceAssistantView,
@@ -39,6 +40,7 @@ import { translations } from './data/translations';
 import './earth-theme.css';
 import kiranaShop from './assets/kirana-shop.svg';
 import Home from './pages/Home';
+import ExplorePage from './pages/ExplorePage';
 import LanguageSelection from './pages/LanguageSelection';
 import { updateUserPreferences } from './services/api';
 import BrandLogo from './components/BrandLogo';
@@ -69,8 +71,9 @@ function mapBackendTransaction(txn) {
   };
 }
 
-function Dashboard({ user, onLogout, onUserUpdated }) {
-  const [activeTab, setActiveTab] = useState('overview');
+function Dashboard({ user, onLogout, onUserUpdated, initialTab = 'overview' }) {
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [selectedLanguage, setSelectedLanguage] = useState(user.preferredUiLanguage || 'en');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -159,6 +162,15 @@ function Dashboard({ user, onLogout, onUserUpdated }) {
 
   const currentNav = NAV_ITEMS.find((item) => item.id === activeTab) || NAV_ITEMS[0];
   const t = translations[selectedLanguage] || translations.en;
+  const selectDashboardTab = (tab) => {
+    if (tab === 'gemini-live') {
+      navigate('/gemini-live');
+      setActiveTab(tab);
+      return;
+    }
+    if (window.location.pathname === '/gemini-live') navigate(`/dashboard/${tab}`, { replace: true });
+    setActiveTab(tab);
+  };
 
   return (
     <div className="app-shell">
@@ -169,7 +181,7 @@ function Dashboard({ user, onLogout, onUserUpdated }) {
         selectedLanguage={selectedLanguage}
         onLanguageChange={changeUiLanguage}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
-        onOpenVoice={() => { setActiveTab('voice-assistant'); setSidebarOpen(false); }}
+        onOpenVoice={() => { if (window.location.pathname === '/gemini-live') navigate('/dashboard/voice-assistant', { replace: true }); setActiveTab('voice-assistant'); setSidebarOpen(false); }}
         lowStockCount={inventorySummary.lowStockProducts}
       />
 
@@ -177,7 +189,7 @@ function Dashboard({ user, onLogout, onUserUpdated }) {
         <Sidebar
           activeTab={activeTab}
           language={selectedLanguage}
-          onSelectTab={setActiveTab}
+          onSelectTab={selectDashboardTab}
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
         />
@@ -185,7 +197,7 @@ function Dashboard({ user, onLogout, onUserUpdated }) {
         <main className="main-content">
           <div className="page-header">
             <div>
-          <h1 className="page-title">{t[{ overview: 'overview', 'voice-assistant': 'voice', sales: 'sales', 'sales-analytics': 'analytics', customers: 'customers', payments: 'payments', history: 'history', inventory: 'inventory' }[activeTab]]}</h1>
+          <h1 className="page-title">{activeTab === 'gemini-live' ? (selectedLanguage === 'te' ? 'AI వ్యాపార విశ్లేషకుడు' : selectedLanguage === 'hi' ? 'AI व्यवसाय विश्लेषक' : 'AI Business Analyst') : t[{ overview: 'overview', 'voice-assistant': 'voice', sales: 'sales', 'sales-analytics': 'analytics', customers: 'customers', payments: 'payments', history: 'history', inventory: 'inventory' }[activeTab]]}</h1>
               <p className="page-subtitle">
                 {t.welcome}, {user.ownerName}! {user.shopName}
               </p>
@@ -296,6 +308,8 @@ function Dashboard({ user, onLogout, onUserUpdated }) {
             />
           )}
 
+          {activeTab === 'gemini-live' && <GeminiLivePage selectedLanguage={selectedLanguage} />}
+
           {activeTab === 'sales' && (
             <SalesView
               transactions={transactions}
@@ -345,11 +359,13 @@ function AppRoutes() {
   const handleLogout = async () => { try { await logout(); } finally { setUser(null); navigate('/login', { replace: true }); } };
   return <Routes>
     <Route path="/" element={<Home />} />
+    <Route path="/explore/:diagramId" element={<ExplorePage />} />
     <Route path="/login" element={<Login onAuthenticated={handleAuth} />} />
     <Route path="/register" element={<Registration onAuthenticated={handleAuth} />} />
     <Route path="/choose-language" element={checking ? <div className="auth-loading"><ThemeToggle className="auth-theme-toggle" /><BrandLogo className="auth-brand-logo" /><span>Loading</span></div> : !user ? <Navigate to="/login" replace /> : user.preferredUiLanguage ? <Navigate to="/dashboard" replace /> : <LanguageSelection onSelected={handleLanguageSelected} />} />
     <Route element={checking ? <div className="auth-loading"><ThemeToggle className="auth-theme-toggle" /><BrandLogo className="auth-brand-logo" /><span>Loading</span></div> : user ? user.preferredUiLanguage ? <Outlet /> : <Navigate to="/choose-language" replace /> : <Navigate to="/login" replace />}>
-      <Route path="/dashboard/*" element={<Dashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
+      <Route path="/dashboard/*" element={<Dashboard key="dashboard" user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
+      <Route path="/gemini-live" element={<Dashboard key="gemini-live" user={user} onLogout={handleLogout} onUserUpdated={setUser} initialTab="gemini-live" />} />
     </Route>
     <Route path="*" element={<Navigate to="/" replace />} />
   </Routes>;

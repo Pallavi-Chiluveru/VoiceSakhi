@@ -37,6 +37,12 @@ test('production CORS allows the configured frontend, credentials, headers, and 
     assert.equal(protectedRequest.status, 401);
     assert.equal(protectedRequest.headers.get('access-control-allow-origin'), 'https://shop.example');
 
+    const protectedAnalysis = await fetch(`${baseUrl}/api/agent/analysis/chat`, {
+      method: 'POST', headers: { Origin: 'https://shop.example', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'What are my sales today?', language: 'en' }),
+    });
+    assert.equal(protectedAnalysis.status, 401);
+
     const localOrigin = await fetch(`${baseUrl}/api/auth/me`, { headers: { Origin: 'http://localhost:5173' } });
     assert.equal(localOrigin.status, 403);
     assert.equal(localOrigin.headers.get('access-control-allow-origin'), null);

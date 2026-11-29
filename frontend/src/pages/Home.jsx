@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowDown, ArrowRight, AudioLines, BarChart3, Check, CheckCircle2,
   ChevronDown, CreditCard, Languages, Menu, Mic, Package, Play, Receipt,
-  ShieldCheck, ShoppingBag, Sparkles, Users, Wallet, X,
+  ShieldCheck, ShoppingBag, ShoppingBasket, Sparkles, Users, Wallet, Workflow, X,
 } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
 import kiranaShop from '../assets/kirana-shop.svg';
@@ -38,6 +38,9 @@ function Reveal({ children, className = '', ...props }) {
 export default function Home() {
   const [activeLanguage, setActiveLanguage] = useState('en');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [exploreOpen, setExploreOpen] = useState(false);
+  const [exploreRendered, setExploreRendered] = useState(false);
+  const exploreRef = useRef(null);
   const selectedLanguage = languages.find((language) => language.id === activeLanguage) || languages[0];
 
   useEffect(() => {
@@ -60,6 +63,27 @@ export default function Home() {
 
   const closeMobileMenu = () => setMobileMenuOpen(false);
 
+  useEffect(() => {
+    if (!exploreOpen) {
+      if (!exploreRendered) return undefined;
+      const timer = window.setTimeout(() => setExploreRendered(false), 150);
+      return () => window.clearTimeout(timer);
+    }
+    const closeOnOutsideClick = (event) => { if (!exploreRef.current?.contains(event.target)) setExploreOpen(false); };
+    const closeOnEscape = (event) => { if (event.key === 'Escape') setExploreOpen(false); };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [exploreOpen, exploreRendered]);
+
+  const toggleExplore = () => {
+    if (exploreOpen) setExploreOpen(false);
+    else { setExploreRendered(true); setExploreOpen(true); }
+  };
+
   return (
     <main id="top" className="home-page">
       <header className="home-nav">
@@ -74,6 +98,16 @@ export default function Home() {
           <a href="#features" onClick={closeMobileMenu}>Features</a>
           <a href="#how-it-works" onClick={closeMobileMenu}>How it works</a>
           <a href="#languages" onClick={closeMobileMenu}>Languages</a>
+          <div className="home-explore" ref={exploreRef}>
+            <button type="button" className="home-explore-trigger" aria-expanded={exploreOpen} aria-haspopup="menu" onClick={toggleExplore}>
+              Explore <ChevronDown size={15} className={exploreOpen ? 'is-open' : ''} />
+            </button>
+            {exploreRendered && <div className={`home-explore-menu${exploreOpen ? ' is-open' : ' is-closing'}`} role="menu" aria-hidden={!exploreOpen} inert={!exploreOpen}>
+              <Link to="/explore/customer-example" role="menuitem" onClick={() => { setExploreOpen(false); closeMobileMenu(); }}><span className="home-explore-icon"><ShoppingBasket size={18} /></span><span><strong>Customer Example</strong><small>See how VoiceSakhi manages a real customer transaction.</small></span></Link>
+              <Link to="/explore/voice-command-flow" role="menuitem" onClick={() => { setExploreOpen(false); closeMobileMenu(); }}><span className="home-explore-icon"><AudioLines size={18} /></span><span><strong>Voice Command Flow</strong><small>Understand how VoiceSakhi processes voice commands.</small></span></Link>
+              <Link to="/explore/system-architecture" role="menuitem" onClick={() => { setExploreOpen(false); closeMobileMenu(); }}><span className="home-explore-icon"><Workflow size={18} /></span><span><strong>System Architecture</strong><small>Explore the technical architecture behind VoiceSakhi.</small></span></Link>
+            </div>}
+          </div>
           <Link to="/login" className="home-login" onClick={closeMobileMenu}>Login</Link>
           <Link to="/register" className="home-nav-cta" onClick={closeMobileMenu}>Get started <ArrowRight size={16} /></Link>
         </nav>

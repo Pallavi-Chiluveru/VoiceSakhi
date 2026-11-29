@@ -90,8 +90,9 @@ export default function VoiceAssistant({
       synthesis.cancel();
       const utterance = new window.SpeechSynthesisUtterance(text);
       utterance.voice = voice;
-      utterance.lang = voice.lang;
+      utterance.lang = ({ en: 'en-IN', hi: 'hi-IN', te: 'te-IN' })[lang];
       utterance.rate = 0.98;
+      utterance.onerror = () => setTtsNotice((VOICE_TEXT[selectedLanguage] || VOICE_TEXT.en).voiceUnavailable);
       synthesis.speak(utterance);
     } catch {
       setTtsNotice((VOICE_TEXT[selectedLanguage] || VOICE_TEXT.en).voiceUnavailable);
@@ -217,7 +218,7 @@ export default function VoiceAssistant({
         for (let i = event.resultIndex; i < event.results.length; i += 1) {
           const result = event.results[i];
           if (result.isFinal) {
-            finalTranscript += result[0].transcript;
+            finalTranscript += `${finalTranscript ? ' ' : ''}${result[0].transcript}`;
           } else {
             interim += result[0].transcript;
           }
