@@ -18,14 +18,43 @@ function setSession(res, user) {
 }
 exports.register = async (req, res, next) => {
   try {
-    const { ownerName, shopName, email, phone, password } = req.body;
-    if (![ownerName, shopName, email, phone, password].every((v) => typeof v === 'string' && v.trim())) return res.status(400).json({ success: false, message: 'All fields are required.' });
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
-    if (password.length < 8) return res.status(400).json({ success: false, message: 'Password must contain at least 8 characters.' });
-    const user = await User.create({ ownerName: ownerName.trim(), shopName: shopName.trim(), email: email.trim().toLowerCase(), phone: phone.trim(), passwordHash: await bcrypt.hash(password, 12) });
+    const { ownerName, shopName, email, phone, password } = req.body || {};
+    if (![ownerName, shopName, email, phone, password].every((value) => typeof value === 'string' && value.trim())) {
+      return res.status(400).json({ success: false, message: 'All fields are required.' });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
+    }
+    if (password.length < 8) {
+      return res.status(400).json({ success: false, message: 'Password must contain at least 8 characters.' });
+    }
+
+    const existingUser = await User.exists({ email: normalizedEmail });
+    if (existingUser) {
+      return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
+    }
+
+    const user = await User.create({
+      ownerName: ownerName.trim(),
+      shopName: shopName.trim(),
+      email: normalizedEmail,
+      phone: phone.trim(),
+      passwordHash: await bcrypt.hash(password, 12),
+    });
     setSession(res, user);
     return res.status(201).json({ success: true, data: publicUser(user) });
-  } catch (error) { if (error.code === 11000) return res.status(409).json({ success: false, message: 'An account with this email already exists.' }); return next(error); }
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
+    }
+    if (error.name === 'ValidationError') {
+      const message = Object.values(error.errors).map((item) => item.message).join(', ');
+      return res.status(400).json({ success: false, message: message || 'Registration details are invalid.' });
+    }
+    return next(error);
+  }
 };
 exports.login = async (req, res, next) => {
   try {
