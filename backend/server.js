@@ -34,7 +34,7 @@ const allowedOrigins = [...(process.env.CORS_ORIGINS || '').split(','), process.
 app.use(cors({
   credentials: true,
   methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Authorization', 'Content-Type'],
+  allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key'],
   optionsSuccessStatus: 204,
   origin(origin, callback) {
     if (!origin || allowedOrigins.includes(origin.replace(/\/$/, ''))) {

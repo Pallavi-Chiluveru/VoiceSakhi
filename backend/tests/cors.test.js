@@ -22,7 +22,7 @@ test('production CORS allows the configured frontend, credentials, headers, and 
       headers: {
         Origin: 'https://shop.example',
         'Access-Control-Request-Method': 'PATCH',
-        'Access-Control-Request-Headers': 'authorization,content-type',
+        'Access-Control-Request-Headers': 'authorization,content-type,idempotency-key',
       },
     });
     assert.equal(preflight.status, 204);
@@ -31,6 +31,7 @@ test('production CORS allows the configured frontend, credentials, headers, and 
     assert.match(preflight.headers.get('access-control-allow-methods'), /PATCH/);
     assert.match(preflight.headers.get('access-control-allow-headers'), /authorization/i);
     assert.match(preflight.headers.get('access-control-allow-headers'), /content-type/i);
+    assert.match(preflight.headers.get('access-control-allow-headers'), /idempotency-key/i);
 
     const protectedRequest = await fetch(`${baseUrl}/api/auth/me`, { headers: { Origin: 'https://shop.example' } });
     assert.equal(protectedRequest.status, 401);
