@@ -9,12 +9,12 @@ import {
 } from 'lucide-react';
 
 export const NAV_ITEMS = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'voice-assistant', label: 'Voice Assistant', icon: Mic },
-  { id: 'sales', label: 'Sales', icon: IndianRupee },
-  { id: 'sales-analytics', label: 'Sales Analytics', icon: LayoutDashboard },
-  { id: 'customers', label: 'Customers', icon: Users },
-  { id: 'payments', label: 'Payments', icon: Wallet },
-  { id: 'history', label: 'Transaction History', icon: History },
-  { id: 'inventory', label: 'Inventory', icon: Boxes },
+  { id: 'overview', label: 'Overview', translationKey: 'overview', icon: LayoutDashboard },
+  { id: 'voice-assistant', label: 'Voice Assistant', translationKey: 'voice', icon: Mic },
+  { id: 'sales', label: 'Sales', translationKey: 'sales', icon: IndianRupee },
+  { id: 'sales-analytics', label: 'Sales Analytics', translationKey: 'analytics', icon: LayoutDashboard },
+  { id: 'customers', label: 'Customers', translationKey: 'customers', icon: Users },
+  { id: 'payments', label: 'Payments', translationKey: 'payments', icon: Wallet },
+  { id: 'history', label: 'Transaction History', translationKey: 'history', icon: History },
+  { id: 'inventory', label: 'Inventory', translationKey: 'inventory', icon: Boxes },
 ];

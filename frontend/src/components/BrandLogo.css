@@ -1,0 +1,51 @@
+.brand-logo-image {
+  display: block;
+  width: 68px;
+  height: 68px;
+  flex: 0 1 auto;
+  object-fit: contain;
+  object-position: center;
+}
+
+.brand-logo-image--compact {
+  width: 60px;
+  height: 60px;
+}
+
+.navbar-brand-link {
+  display: inline-flex;
+  align-items: center;
+  width: 68px;
+  height: 68px;
+  flex: 0 0 68px;
+}
+
+.home-brand .brand-logo-image {
+  width: 118px;
+  height: 118px;
+}
+
+.auth-brand-logo {
+  width: 152px;
+  height: 152px;
+  margin: -16px auto -10px;
+}
+
+.language-onboarding-logo {
+  width: 152px;
+  height: 152px;
+  margin: -14px auto -8px;
+}
+
+@media (max-width: 960px) {
+  .brand-logo-image { width: 62px; height: 62px; }
+  .navbar-brand-link { width: 62px; height: 62px; flex-basis: 62px; }
+  .home-brand .brand-logo-image { width: 94px; height: 94px; }
+}
+
+@media (max-width: 640px) {
+  .brand-logo-image { width: 54px; height: 54px; }
+  .navbar-brand-link { width: 54px; height: 54px; flex-basis: 54px; }
+  .home-brand .brand-logo-image { width: 76px; height: 76px; }
+  .auth-brand-logo, .language-onboarding-logo { width: 136px; height: 136px; }
+}

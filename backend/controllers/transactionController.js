@@ -27,21 +27,21 @@ exports.getSalesAnalytics = async (req, res, next) => {
     const monthStartBoundary = kolkataDayStart(`${year}-${month}-01`);
     const [stats, daily, weekly, monthly] = await Promise.all([
       Transaction.aggregate([
-        { $match: { type: { $in: ['SALE', 'CREDIT'] }, transactionDate: { $gte: rangeStart, $lt: rangeEnd } } },
+        { $match: { owner: new mongoose.Types.ObjectId(req.user.id), type: { $in: ['SALE', 'CREDIT'] }, transactionDate: { $gte: rangeStart, $lt: rangeEnd } } },
         { $group: { _id: '$type', total: { $sum: '$amount' }, count: { $sum: 1 } } },
       ]),
       Transaction.aggregate([
-        { $match: { type: 'SALE', transactionDate: { $gte: rangeStart, $lt: rangeEnd } } },
+        { $match: { owner: new mongoose.Types.ObjectId(req.user.id), type: 'SALE', transactionDate: { $gte: rangeStart, $lt: rangeEnd } } },
         { $group: { _id: { $dateToString: { date: '$transactionDate', format: '%Y-%m-%d', timezone: 'Asia/Kolkata' } }, total: { $sum: '$amount' }, count: { $sum: 1 } } },
         { $sort: { _id: 1 } },
       ]),
       Transaction.aggregate([
-        { $match: { type: 'SALE', transactionDate: { $gte: weekStartBoundary, $lt: todayEnd } } },
+        { $match: { owner: new mongoose.Types.ObjectId(req.user.id), type: 'SALE', transactionDate: { $gte: weekStartBoundary, $lt: todayEnd } } },
         { $group: { _id: { $dateToString: { date: '$transactionDate', format: '%G-W%V', timezone: 'Asia/Kolkata' } }, total: { $sum: '$amount' }, count: { $sum: 1 } } },
         { $sort: { _id: 1 } },
       ]),
       Transaction.aggregate([
-        { $match: { type: 'SALE', transactionDate: { $gte: kolkataDayStart(`${year}-01-01`), $lt: todayEnd } } },
+        { $match: { owner: new mongoose.Types.ObjectId(req.user.id), type: 'SALE', transactionDate: { $gte: kolkataDayStart(`${year}-01-01`), $lt: todayEnd } } },
         { $group: { _id: { $dateToString: { date: '$transactionDate', format: '%Y-%m', timezone: 'Asia/Kolkata' } }, total: { $sum: '$amount' }, count: { $sum: 1 } } },
         { $sort: { _id: 1 } },
       ]),
@@ -49,7 +49,7 @@ exports.getSalesAnalytics = async (req, res, next) => {
     const sale = stats.find((row) => row._id === 'SALE') || { total: 0, count: 0 };
     const credit = stats.find((row) => row._id === 'CREDIT') || { total: 0, count: 0 };
     const periodTotals = await Transaction.aggregate([
-      { $match: { type: 'SALE', transactionDate: { $gte: kolkataDayStart(`${year}-01-01`), $lt: yearEnd } } },
+      { $match: { owner: new mongoose.Types.ObjectId(req.user.id), type: 'SALE', transactionDate: { $gte: kolkataDayStart(`${year}-01-01`), $lt: yearEnd } } },
       { $group: { _id: null, today: { $sum: { $cond: [{ $gte: ['$transactionDate', todayStart] }, '$amount', 0] } }, week: { $sum: { $cond: [{ $gte: ['$transactionDate', weekStartBoundary] }, '$amount', 0] } }, month: { $sum: { $cond: [{ $gte: ['$transactionDate', monthStartBoundary] }, '$amount', 0] } } } },
     ]);
     return res.json({ success: true, data: {
@@ -80,6 +80,8 @@ exports.createTransaction = async (req, res, next) => {
       customerPhone,
       transactionDate,
       confirmed,
+      originalTranscript,
+      detectedInputLanguage,
     } = req.body;
 
     if (confirmed !== true) {
@@ -93,7 +95,7 @@ exports.createTransaction = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Idempotency-Key must be 128 characters or fewer.' });
     }
     if (idempotencyKey) {
-      const existing = await Transaction.findOne({ idempotencyKey }).populate('customer', 'name phone totalCredit amountPaid');
+      const existing = await Transaction.findOne({ idempotencyKey, owner: req.user.id }).populate('customer', 'name phone totalCredit amountPaid');
       if (existing) return res.status(200).json({ success: true, message: 'Transaction was already recorded.', data: existing });
     }
 
@@ -119,6 +121,13 @@ exports.createTransaction = async (req, res, next) => {
       });
     }
 
+    if (detectedInputLanguage && !['en', 'te', 'hi'].includes(detectedInputLanguage)) {
+      return res.status(400).json({ success: false, message: 'Detected input language must be en, te, or hi.' });
+    }
+    if (originalTranscript !== undefined && (typeof originalTranscript !== 'string' || originalTranscript.length > 1000)) {
+      return res.status(400).json({ success: false, message: 'Original transcript must be text of at most 1000 characters.' });
+    }
+
     if (customerId && !mongoose.Types.ObjectId.isValid(customerId)) {
       return res.status(400).json({
         success: false,
@@ -131,7 +140,7 @@ exports.createTransaction = async (req, res, next) => {
       let customerDoc = null;
 
       if (customerId) {
-        customerDoc = await Customer.findById(customerId, null, sessionOpt);
+        customerDoc = await Customer.findOne({ _id: customerId, owner: req.user.id }, null, sessionOpt);
         if (!customerDoc) {
           const notFoundErr = new Error('Customer not found.');
           notFoundErr.statusCode = 404;
@@ -141,6 +150,7 @@ exports.createTransaction = async (req, res, next) => {
         const trimmedName = customerName.trim();
         customerDoc = await Customer.findOne(
           {
+            owner: req.user.id,
             name: {
               $regex: new RegExp(`^${trimmedName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
             },
@@ -154,6 +164,7 @@ exports.createTransaction = async (req, res, next) => {
             [
               {
                 name: trimmedName,
+                owner: req.user.id,
                 phone: typeof customerPhone === 'string' ? customerPhone.trim() : '',
                 totalCredit: 0,
                 amountPaid: 0,
@@ -174,8 +185,11 @@ exports.createTransaction = async (req, res, next) => {
         [
           {
             type,
+            owner: req.user.id,
             amount: numericAmount,
             description: description.trim(),
+            ...(originalTranscript ? { originalTranscript: originalTranscript.trim() } : {}),
+            ...(detectedInputLanguage ? { detectedInputLanguage } : {}),
             customer: customerDoc ? customerDoc._id : null,
             transactionDate: transactionDate ? new Date(transactionDate) : new Date(),
             ...(idempotencyKey ? { idempotencyKey } : {}),
@@ -187,7 +201,7 @@ exports.createTransaction = async (req, res, next) => {
       return transaction;
     });
 
-    const populatedTransaction = await Transaction.findById(createdTransaction._id).populate(
+    const populatedTransaction = await Transaction.findOne({ _id: createdTransaction._id, owner: req.user.id }).populate(
       'customer',
       'name phone totalCredit amountPaid'
     );
@@ -200,7 +214,7 @@ exports.createTransaction = async (req, res, next) => {
   } catch (error) {
     if (error.code === 11000 && idempotencyKey) {
       try {
-        const existing = await Transaction.findOne({ idempotencyKey }).populate('customer', 'name phone totalCredit amountPaid');
+        const existing = await Transaction.findOne({ idempotencyKey, owner: req.user.id }).populate('customer', 'name phone totalCredit amountPaid');
         if (existing) return res.status(200).json({ success: true, message: 'Transaction was already recorded.', data: existing });
       } catch (lookupError) { return next(lookupError); }
     }
@@ -214,7 +228,7 @@ exports.createTransaction = async (req, res, next) => {
  */
 exports.getAllTransactions = async (req, res, next) => {
   try {
-    const transactions = await Transaction.find()
+    const transactions = await Transaction.find({ owner: req.user.id })
       .populate('customer', 'name phone totalCredit amountPaid')
       .sort({ transactionDate: -1 });
 
@@ -237,7 +251,7 @@ exports.getTodayTransactions = async (req, res, next) => {
     const { start: startOfDay, end: endOfNextDay } = getKolkataDayRange();
 
     const transactions = await Transaction.find({
-      transactionDate: { $gte: startOfDay, $lt: endOfNextDay },
+      owner: req.user.id, transactionDate: { $gte: startOfDay, $lt: endOfNextDay },
     })
       .populate('customer', 'name phone totalCredit amountPaid')
       .sort({ transactionDate: -1 });
@@ -264,7 +278,7 @@ exports.getTransactionSummary = async (req, res, next) => {
       Transaction.aggregate([
         {
           $match: {
-            transactionDate: { $gte: startOfDay, $lt: endOfNextDay },
+            owner: req.user.id, transactionDate: { $gte: startOfDay, $lt: endOfNextDay },
           },
         },
         {
@@ -276,6 +290,7 @@ exports.getTransactionSummary = async (req, res, next) => {
         },
       ]),
       Customer.aggregate([
+        { $match: { owner: new mongoose.Types.ObjectId(req.user.id) } },
         {
           $group: {
             _id: null,
@@ -287,7 +302,7 @@ exports.getTransactionSummary = async (req, res, next) => {
           },
         },
       ]),
-      Customer.countDocuments(),
+      Customer.countDocuments({ owner: req.user.id }),
     ]);
 
     let todaySales = 0;
@@ -300,7 +315,7 @@ exports.getTransactionSummary = async (req, res, next) => {
       } else if (stat._id === 'CREDIT') {
         todayCredit = stat.totalAmount;
       }
-      if (stat._id === 'SALE' || stat._id === 'CREDIT') {
+      if (stat._id === 'SALE') {
         todayTransactionCount += stat.count;
       }
     }

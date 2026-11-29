@@ -12,7 +12,19 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
   timeout: 10000,
+  withCredentials: true,
 });
+
+api.interceptors.response.use((response) => response, (error) => {
+  const isProtectedRoute = window.location.pathname.match(/^\/(?:dashboard|choose-language)(?:\/|$)/);
+  if (error?.response?.status === 401 && isProtectedRoute) window.dispatchEvent(new Event('voicesakhi-unauthorized'));
+  return Promise.reject(error);
+});
+export async function register(payload) { return (await api.post('/auth/register', payload)).data; }
+export async function login(payload) { return (await api.post('/auth/login', payload)).data; }
+export async function logout() { return (await api.post('/auth/logout')).data; }
+export async function getProfile() { return (await api.get('/auth/me')).data; }
+export async function updateUserPreferences(preferences) { return (await api.patch('/auth/preferences', preferences)).data; }
 
 function extractErrorMessage(error, fallback) {
   return (

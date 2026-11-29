@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Mic, MicOff, Send, Sparkles, Volume2, CheckCircle2 } from 'lucide-react';
+import { Mic, MicOff, Send, Volume2, CheckCircle2 } from 'lucide-react';
 import { LANGUAGES, SAMPLE_VOICE_PROMPTS } from '../data/sampleData';
+import BrandLogo from './BrandLogo';
 
 export default function VoiceAssistantCard({
   selectedLanguage,
@@ -79,10 +80,7 @@ export default function VoiceAssistantCard({
   return (
     <section className={`voice-card ${compact ? 'voice-card--compact' : ''}`}>
       <div className="voice-card-header">
-        <div className="voice-badge">
-          <Sparkles size={14} />
-          <span>VoiceSakhi AI</span>
-        </div>
+        <BrandLogo compact />
         <span className="voice-lang-pill">
           <Volume2 size={14} />
           {activeLang.native}

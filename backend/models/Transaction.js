@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const transactionSchema = new mongoose.Schema({
+  owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true, default: null },
   type: {
     type: String,
     required: [true, 'Transaction type is required'],
@@ -22,6 +23,8 @@ const transactionSchema = new mongoose.Schema({
     required: [true, 'Transaction description is required'],
     trim: true,
   },
+  originalTranscript: { type: String, trim: true, maxlength: 1000, default: undefined },
+  detectedInputLanguage: { type: String, enum: ['en', 'te', 'hi'], default: undefined },
   customer: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Customer',

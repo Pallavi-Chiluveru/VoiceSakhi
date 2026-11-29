@@ -95,27 +95,27 @@ export const INITIAL_CUSTOMERS = [
 
 export const SAMPLE_VOICE_PROMPTS = [
   {
-    prompt: 'Add â‚¹450 cash sale for Ramesh',
-    reply: 'Recorded â‚¹450 cash sale for Ramesh. Todayâ€™s sales updated to â‚¹12,950.',
+    prompt: 'Add ₹450 cash sale for Ramesh',
+    reply: 'Recorded ₹450 cash sale for Ramesh. Today’s sales updated to ₹12,950.',
     action: { type: 'ADD_SALE', customer: 'Ramesh Gupta', items: 'Groceries (Voice Entry)', amount: 450, method: 'Cash', status: 'Paid' },
   },
   {
     prompt: 'How much udhar is pending?',
-    reply: 'Total pending payments are â‚¹3,500 across 3 customers: Meena Kumari (â‚¹1,700), Priya Nair (â‚¹1,180), and Sunita Devi (â‚¹620).',
+    reply: 'Total pending payments are ₹3,500 across 3 customers: Meena Kumari (₹1,700), Priya Nair (₹1,180), and Sunita Devi (₹620).',
     action: null,
   },
   {
-    prompt: 'Log â‚¹320 UPI payment from Sunita',
-    reply: 'Logged â‚¹320 UPI payment from Sunita Devi. Her pending udhar is now reduced.',
+    prompt: 'Log ₹320 UPI payment from Sunita',
+    reply: 'Logged ₹320 UPI payment from Sunita Devi. Her pending udhar is now reduced.',
     action: { type: 'ADD_SALE', customer: 'Sunita Devi', items: 'Udhar Settlement', amount: 320, method: 'UPI', status: 'Paid' },
   },
   {
     prompt: "Show today's sales summary",
-    reply: "Today's total sales stand at â‚¹12,500 across 18 transactions. UPI accounts for 54% and Cash for 28%.",
+    reply: "Today's total sales stand at ₹12,500 across 18 transactions. UPI accounts for 54% and Cash for 28%.",
     action: null,
   },
 ];
 
 export function formatINR(amount) {
-  return `â‚¹${Number(amount).toLocaleString('en-IN')}`;
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(amount) || 0);
 }

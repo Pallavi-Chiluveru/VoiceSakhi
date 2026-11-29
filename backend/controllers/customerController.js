@@ -9,7 +9,7 @@ const { runWithTransaction } = require('../config/db');
  */
 exports.getAllCustomers = async (req, res, next) => {
   try {
-    const customers = await Customer.find().sort({ createdAt: -1 });
+    const customers = await Customer.find({ owner: req.user.id }).sort({ createdAt: -1 });
     return res.status(200).json({
       success: true,
       count: customers.length,
@@ -56,6 +56,7 @@ exports.createCustomer = async (req, res, next) => {
       phone: typeof phone === 'string' ? phone.trim() : '',
       totalCredit: numericCredit,
       amountPaid: numericPaid,
+      owner: req.user.id,
     });
 
     return res.status(201).json({
@@ -82,7 +83,7 @@ exports.getCustomerById = async (req, res, next) => {
       });
     }
 
-    const customer = await Customer.findById(id);
+    const customer = await Customer.findOne({ _id: id, owner: req.user.id });
     if (!customer) {
       return res.status(404).json({
         success: false,
@@ -113,7 +114,7 @@ exports.getCustomerTransactions = async (req, res, next) => {
       });
     }
 
-    const customer = await Customer.findById(id);
+    const customer = await Customer.findOne({ _id: id, owner: req.user.id });
     if (!customer) {
       return res.status(404).json({
         success: false,
@@ -121,7 +122,7 @@ exports.getCustomerTransactions = async (req, res, next) => {
       });
     }
 
-    const transactions = await Transaction.find({ customer: id }).sort({
+    const transactions = await Transaction.find({ customer: id, owner: req.user.id }).sort({
       transactionDate: -1,
     });
 
@@ -161,7 +162,7 @@ exports.recordCustomerPayment = async (req, res, next) => {
 
     const result = await runWithTransaction(async (session) => {
       const sessionOpt = session ? { session } : {};
-      const customer = await Customer.findById(id, null, sessionOpt);
+      const customer = await Customer.findOne({ _id: id, owner: req.user.id }, null, sessionOpt);
 
       if (!customer) {
         const notFoundErr = new Error('Customer not found.');
@@ -195,6 +196,7 @@ exports.recordCustomerPayment = async (req, res, next) => {
                 ? description.trim()
                 : `Udhaar repayment from ${customer.name}`,
             customer: customer._id,
+            owner: req.user.id,
             transactionDate: new Date(),
           },
         ],

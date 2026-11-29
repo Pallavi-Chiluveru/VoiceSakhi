@@ -30,8 +30,8 @@ function parseProduct(body, partial = false) {
 exports.getProducts = async (req, res, next) => {
   try {
     const [products, lowStockCount] = await Promise.all([
-      Product.find().sort({ name: 1 }),
-      Product.countDocuments({ $expr: { $lte: ['$quantity', '$minimumStock'] } }),
+      Product.find({ owner: req.user.id }).sort({ name: 1 }),
+      Product.countDocuments({ owner: req.user.id, $expr: { $lte: ['$quantity', '$minimumStock'] } }),
     ]);
     return res.json({ success: true, count: products.length, lowStockCount, data: products });
   } catch (error) { return next(error); }
@@ -40,9 +40,9 @@ exports.getProducts = async (req, res, next) => {
 exports.getProductSummary = async (req, res, next) => {
   try {
     const [totalProducts, lowStockProducts, stockValue] = await Promise.all([
-      Product.countDocuments(),
-      Product.countDocuments({ $expr: { $lte: ['$quantity', '$minimumStock'] } }),
-      Product.aggregate([{ $group: { _id: null, value: { $sum: { $multiply: ['$quantity', '$price'] } } } }]),
+      Product.countDocuments({ owner: req.user.id }),
+      Product.countDocuments({ owner: req.user.id, $expr: { $lte: ['$quantity', '$minimumStock'] } }),
+      Product.aggregate([{ $match: { owner: require('mongoose').Types.ObjectId.createFromHexString(String(req.user.id)) } }, { $group: { _id: null, value: { $sum: { $multiply: ['$quantity', '$price'] } } } }]),
     ]);
     return res.json({ success: true, data: { totalProducts, lowStockProducts, stockValue: stockValue[0]?.value || 0 } });
   } catch (error) { return next(error); }
@@ -50,7 +50,7 @@ exports.getProductSummary = async (req, res, next) => {
 
 exports.createProduct = async (req, res, next) => {
   try {
-    const product = await Product.create(parseProduct(req.body));
+    const product = await Product.create({ ...parseProduct(req.body), owner: req.user.id });
     return res.status(201).json({ success: true, message: 'Product created.', data: product });
   } catch (error) { return next(error); }
 };
@@ -58,7 +58,7 @@ exports.createProduct = async (req, res, next) => {
 exports.updateProduct = async (req, res, next) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid product ID.' });
-    const product = await Product.findByIdAndUpdate(req.params.id, parseProduct(req.body, true), { new: true, runValidators: true });
+    const product = await Product.findOneAndUpdate({ _id: req.params.id, owner: req.user.id }, parseProduct(req.body, true), { new: true, runValidators: true });
     if (!product) return res.status(404).json({ success: false, message: 'Product not found.' });
     return res.json({ success: true, message: 'Product updated.', data: product });
   } catch (error) { return next(error); }
@@ -71,7 +71,7 @@ exports.adjustStock = async (req, res, next) => {
     const adjustment = Number(quantity);
     if (!Number.isFinite(adjustment) || adjustment === 0) return res.status(400).json({ success: false, message: 'Adjustment must be a non-zero number.' });
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid product ID.' });
-    const product = await Product.findOneAndUpdate({ _id: req.params.id, quantity: { $gte: Math.max(0, -adjustment) } }, { $inc: { quantity: adjustment } }, { new: true, runValidators: true });
+    const product = await Product.findOneAndUpdate({ _id: req.params.id, owner: req.user.id, quantity: { $gte: Math.max(0, -adjustment) } }, { $inc: { quantity: adjustment } }, { new: true, runValidators: true });
     if (!product) return res.status(400).json({ success: false, message: 'Product not found or this adjustment would make stock negative.' });
     return res.json({ success: true, message: 'Stock adjusted.', data: product });
   } catch (error) { return next(error); }
@@ -80,7 +80,7 @@ exports.adjustStock = async (req, res, next) => {
 exports.deleteProduct = async (req, res, next) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid product ID.' });
-    const product = await Product.findByIdAndDelete(req.params.id);
+    const product = await Product.findOneAndDelete({ _id: req.params.id, owner: req.user.id });
     if (!product) return res.status(404).json({ success: false, message: 'Product not found.' });
     return res.json({ success: true, message: 'Product deleted.', data: product });
   } catch (error) { return next(error); }
@@ -88,7 +88,7 @@ exports.deleteProduct = async (req, res, next) => {
 
 exports.getProductByName = async (req, res, next) => {
   try {
-    const product = await Product.findOne({ name: { $regex: `^${String(req.query.name || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } });
+    const product = await Product.findOne({ owner: req.user.id, name: { $regex: `^${String(req.query.name || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } });
     if (!product) return res.status(404).json({ success: false, message: 'Product not found.' });
     return res.json({ success: true, data: product });
   } catch (error) { return next(error); }

@@ -1,7 +1,11 @@
 import { X, Sparkles } from 'lucide-react';
 import { NAV_ITEMS } from '../data/navigation';
+import { translations } from '../data/translations';
+import BrandLogo from './BrandLogo';
+import { Link } from 'react-router-dom';
 
-export default function Sidebar({ activeTab, onSelectTab, isOpen, onClose }) {
+export default function Sidebar({ activeTab, onSelectTab, isOpen, onClose, language = 'en' }) {
+  const t = translations[language] || translations.en;
   const handleSelect = (id) => {
     onSelectTab(id);
     onClose();
@@ -18,20 +22,23 @@ export default function Sidebar({ activeTab, onSelectTab, isOpen, onClose }) {
       )}
 
       <aside id="primary-sidebar" className={`sidebar ${isOpen ? 'sidebar-open' : ''}`} aria-label="Sidebar Navigation" aria-hidden={!isOpen && window.matchMedia('(max-width: 960px)').matches}>
+        <Link className="sidebar-brand" to="/dashboard" aria-label="VoiceSakhi dashboard">
+          <BrandLogo compact />
+        </Link>
         <div className="sidebar-mobile-header">
-          <span className="sidebar-mobile-title">Menu</span>
+          <span className="sidebar-mobile-title">{t.menu}</span>
           <button
             type="button"
             className="icon-btn"
             onClick={onClose}
-            aria-label="Close navigation menu"
+            aria-label={t.close}
           >
             <X size={18} />
           </button>
         </div>
 
         <nav className="sidebar-nav">
-          <p className="sidebar-section-label">Main Menu</p>
+          <p className="sidebar-section-label">{t.mainMenu}</p>
           <ul className="sidebar-list">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -45,7 +52,7 @@ export default function Sidebar({ activeTab, onSelectTab, isOpen, onClose }) {
                     aria-current={isActive ? 'page' : undefined}
                   >
                     <Icon size={19} strokeWidth={isActive ? 2.2 : 1.9} />
-                    <span>{item.label}</span>
+                    <span>{t[item.translationKey] || item.label}</span>
                   </button>
                 </li>
               );
@@ -57,10 +64,10 @@ export default function Sidebar({ activeTab, onSelectTab, isOpen, onClose }) {
           <div className="sidebar-tip-card">
             <div className="sidebar-tip-header">
               <Sparkles size={16} />
-              <span>Voice-First Tip</span>
+              <span>{t.voiceTip}</span>
             </div>
             <p className="sidebar-tip-text">
-              Tap the mic and speak naturally in Hindi, English, or your regional language to log bills hands-free.
+              {t.voiceTipText}
             </p>
           </div>
         </div>

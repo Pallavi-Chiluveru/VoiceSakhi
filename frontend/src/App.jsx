@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+﻿import { useState, useEffect, useCallback } from 'react';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
 import {
   IndianRupee,
   Clock,
@@ -31,6 +32,18 @@ import {
   getProductSummary,
 } from './services/api';
 import './App.css';
+import { getProfile, logout } from './services/api';
+import Login from './pages/Login';
+import Registration from './pages/Registration';
+import { translations } from './data/translations';
+import './earth-theme.css';
+import kiranaShop from './assets/kirana-shop.svg';
+import Home from './pages/Home';
+import LanguageSelection from './pages/LanguageSelection';
+import { updateUserPreferences } from './services/api';
+import BrandLogo from './components/BrandLogo';
+import { ThemeProvider } from './theme/ThemeContext';
+import ThemeToggle from './components/ThemeToggle';
 
 function mapBackendTransaction(txn) {
   const dateObj = new Date(txn.transactionDate || txn.createdAt || Date.now());
@@ -56,9 +69,9 @@ function mapBackendTransaction(txn) {
   };
 }
 
-export default function App() {
+function Dashboard({ user, onLogout, onUserUpdated }) {
   const [activeTab, setActiveTab] = useState('overview');
-  const [selectedLanguage, setSelectedLanguage] = useState(() => localStorage.getItem('voicesakhi-language') || 'en');
+  const [selectedLanguage, setSelectedLanguage] = useState(user.preferredUiLanguage || 'en');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [metrics, setMetrics] = useState({
@@ -73,14 +86,25 @@ export default function App() {
   const [inventorySummary, setInventorySummary] = useState({ totalProducts: 0, lowStockProducts: 0 });
 
   useEffect(() => {
-    const handleVoiceLanguageChange = (event) => setSelectedLanguage(event.detail);
+    const handleVoiceLanguageChange = (event) => changeUiLanguage(event.detail);
     window.addEventListener('voicesakhi-language-change', handleVoiceLanguageChange);
     return () => window.removeEventListener('voicesakhi-language-change', handleVoiceLanguageChange);
   }, []);
 
-  useEffect(() => {
-    localStorage.setItem('voicesakhi-language', selectedLanguage);
-  }, [selectedLanguage]);
+  useEffect(() => { if (user.preferredUiLanguage) setSelectedLanguage(user.preferredUiLanguage); }, [user.preferredUiLanguage]);
+
+  const changeUiLanguage = async (language) => {
+    if (language === selectedLanguage) return;
+    const previousLanguage = selectedLanguage;
+    setSelectedLanguage(language);
+    try {
+      const result = await updateUserPreferences({ preferredUiLanguage: language });
+      onUserUpdated(result.data);
+    } catch (error) {
+      setSelectedLanguage(previousLanguage);
+      setApiError(error.message || 'Unable to save language preference.');
+    }
+  };
 
   useEffect(() => {
     const handleOpenTab = (event) => setActiveTab(event.detail);
@@ -134,12 +158,16 @@ export default function App() {
   }, [refreshDashboard]);
 
   const currentNav = NAV_ITEMS.find((item) => item.id === activeTab) || NAV_ITEMS[0];
+  const t = translations[selectedLanguage] || translations.en;
 
   return (
     <div className="app-shell">
       <Navbar
+        user={user}
+        language={selectedLanguage}
+        onLogout={onLogout}
         selectedLanguage={selectedLanguage}
-        onLanguageChange={setSelectedLanguage}
+        onLanguageChange={changeUiLanguage}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
         onOpenVoice={() => { setActiveTab('voice-assistant'); setSidebarOpen(false); }}
         lowStockCount={inventorySummary.lowStockProducts}
@@ -148,6 +176,7 @@ export default function App() {
       <div className="app-body">
         <Sidebar
           activeTab={activeTab}
+          language={selectedLanguage}
           onSelectTab={setActiveTab}
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
@@ -156,23 +185,23 @@ export default function App() {
         <main className="main-content">
           <div className="page-header">
             <div>
-              <h1 className="page-title">{currentNav.label}</h1>
+          <h1 className="page-title">{t[{ overview: 'overview', 'voice-assistant': 'voice', sales: 'sales', 'sales-analytics': 'analytics', customers: 'customers', payments: 'payments', history: 'history', inventory: 'inventory' }[activeTab]]}</h1>
               <p className="page-subtitle">
-                Welcome back, Anil! Here is how Sharma Kirana Store is performing today.
+                {t.welcome}, {user.ownerName}! {user.shopName}
               </p>
             </div>
 
             <div className="header-actions">
               <div className="date-pill">
                 <Calendar size={15} />
-                <span>Today · Live Register</span>
+                <span>{t.today}</span>
               </div>
               <button
                 type="button"
                 className="icon-btn"
                 onClick={refreshDashboard}
-                title="Refresh dashboard data"
-                aria-label="Refresh dashboard data"
+                title={t.refresh}
+                aria-label={t.refresh}
               >
                 <RefreshCw size={16} className={loading ? 'spin' : ''} />
               </button>
@@ -198,7 +227,7 @@ export default function App() {
           {loading && transactions.length === 0 && (
             <div className="dashboard-loading-bar" role="status">
               <Loader2 size={17} className="spin" />
-              <span>Loading live shop data from MongoDB...</span>
+              <span>{t.loading}</span>
             </div>
           )}
 
@@ -206,37 +235,37 @@ export default function App() {
             <>
               <section className="summary-grid" aria-label="Business Summary">
                 <SummaryCard
-                  title="Today's Sales"
+                  title={t.todaySales}
                   value={formatINR(metrics.todaysSales)}
-                  subtitle="Confirmed sales today"
+                  subtitle={t.confirmedSales}
                   icon={IndianRupee}
                   variant="blue"
                 />
                 <SummaryCard
-                  title="Pending Payments"
+                  title={t.pending}
                   value={formatINR(metrics.pendingPayments)}
-                  subtitle="Outstanding udhar"
+                  subtitle={t.outstanding}
                   icon={Clock}
                   variant="amber"
                 />
                 <SummaryCard
-                  title="Total Customers"
+                  title={t.totalCustomers}
                   value={metrics.totalCustomers}
-                  subtitle="Active ledger accounts"
+                  subtitle={t.registeredCustomers}
                   icon={Users}
                   variant="indigo"
                 />
                 <SummaryCard
-                  title="Transactions"
+                  title={t.transactions}
                   value={metrics.transactionsCount}
-                  subtitle="Recorded today"
+                  subtitle={t.recordedToday}
                   icon={Receipt}
                   variant="sky"
                 />
                 <SummaryCard
-                  title="Inventory"
+                  title={t.inventorySummary}
                   value={inventorySummary.totalProducts}
-                  subtitle={`${inventorySummary.lowStockProducts} low-stock products`}
+                  subtitle={t.lowStock(inventorySummary.lowStockProducts)}
                   icon={inventorySummary.lowStockProducts > 0 ? AlertCircle : Receipt}
                   variant={inventorySummary.lowStockProducts > 0 ? 'amber' : 'sky'}
                 />
@@ -289,8 +318,41 @@ export default function App() {
           )}
 
           {activeTab === 'inventory' && <Inventory onInventoryUpdated={refreshInventory} />}
+          {activeTab === 'overview' && <img className="kirana-illustration" src={kiranaShop} alt="" aria-hidden="true" />}
         </main>
       </div>
     </div>
   );
 }
+
+export default function App() {
+  return <ThemeProvider><BrowserRouter><AppRoutes /></BrowserRouter></ThemeProvider>;
+}
+
+function AppRoutes() {
+  const [user, setUser] = useState(null);
+  const [checking, setChecking] = useState(true);
+  const navigate = useNavigate();
+  const loadProfile = useCallback(async () => { try { const result = await getProfile(); setUser(result.data); } catch { setUser(null); } finally { setChecking(false); } }, []);
+  useEffect(() => { loadProfile(); }, [loadProfile]);
+  useEffect(() => {
+    const unauthorized = () => { setUser(null); navigate('/login', { replace: true }); };
+    window.addEventListener('voicesakhi-unauthorized', unauthorized);
+    return () => window.removeEventListener('voicesakhi-unauthorized', unauthorized);
+  }, [navigate]);
+  const handleAuth = (profile) => { setUser(profile); navigate(profile.preferredUiLanguage ? '/dashboard' : '/choose-language', { replace: true }); };
+  const handleLanguageSelected = (profile) => { setUser(profile); navigate('/dashboard', { replace: true }); };
+  const handleLogout = async () => { try { await logout(); } finally { setUser(null); navigate('/login', { replace: true }); } };
+  return <Routes>
+    <Route path="/" element={<Home />} />
+    <Route path="/login" element={<Login onAuthenticated={handleAuth} />} />
+    <Route path="/register" element={<Registration onAuthenticated={handleAuth} />} />
+    <Route path="/choose-language" element={checking ? <div className="auth-loading"><ThemeToggle className="auth-theme-toggle" /><BrandLogo className="auth-brand-logo" /><span>Loading</span></div> : !user ? <Navigate to="/login" replace /> : user.preferredUiLanguage ? <Navigate to="/dashboard" replace /> : <LanguageSelection onSelected={handleLanguageSelected} />} />
+    <Route element={checking ? <div className="auth-loading"><ThemeToggle className="auth-theme-toggle" /><BrandLogo className="auth-brand-logo" /><span>Loading</span></div> : user ? user.preferredUiLanguage ? <Outlet /> : <Navigate to="/choose-language" replace /> : <Navigate to="/login" replace />}>
+      <Route path="/dashboard/*" element={<Dashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
+    </Route>
+    <Route path="*" element={<Navigate to="/" replace />} />
+  </Routes>;
+}
+
+

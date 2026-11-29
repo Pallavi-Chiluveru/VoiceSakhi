@@ -7,6 +7,7 @@ const customerSchema = new mongoose.Schema(
       required: [true, 'Customer name is required'],
       trim: true,
     },
+    owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true, default: null },
     phone: {
       type: String,
       trim: true,

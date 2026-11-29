@@ -13,10 +13,11 @@ exports.getPaymentSummary = async (req, res, next) => {
     const { start: startOfDay, end: endOfDay } = getKolkataDayRange();
 
     const [customers, todayPayments] = await Promise.all([
-      Customer.find().sort({ createdAt: -1 }),
+      Customer.find({ owner: req.user.id }).sort({ createdAt: -1 }),
       Transaction.aggregate([
         {
           $match: {
+            owner: new mongoose.Types.ObjectId(req.user.id),
             type: 'PAYMENT',
             transactionDate: { $gte: startOfDay, $lt: endOfDay },
           },
@@ -86,7 +87,7 @@ exports.getPaymentSummary = async (req, res, next) => {
  */
 exports.getPaymentHistory = async (req, res, next) => {
   try {
-    const payments = await Transaction.find({ type: 'PAYMENT' })
+    const payments = await Transaction.find({ type: 'PAYMENT', owner: req.user.id })
       .populate('customer', 'name phone totalCredit amountPaid')
       .sort({ transactionDate: -1 });
 
@@ -108,7 +109,7 @@ exports.getPaymentHistory = async (req, res, next) => {
 exports.recordPayment = async (req, res, next) => {
   try {
     const { customerId } = req.params;
-    const { amount, description } = req.body;
+    const { amount, description, originalTranscript, detectedInputLanguage } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(customerId)) {
       return res.status(400).json({
@@ -124,10 +125,12 @@ exports.recordPayment = async (req, res, next) => {
         message: 'Payment amount must be a positive number.',
       });
     }
+    if (detectedInputLanguage && !['en', 'te', 'hi'].includes(detectedInputLanguage)) return res.status(400).json({ success: false, message: 'Detected input language must be en, te, or hi.' });
+    if (originalTranscript !== undefined && (typeof originalTranscript !== 'string' || originalTranscript.length > 1000)) return res.status(400).json({ success: false, message: 'Original transcript must be text of at most 1000 characters.' });
 
     const result = await runWithTransaction(async (session) => {
       const sessionOpt = session ? { session } : {};
-      const customer = await Customer.findById(customerId, null, sessionOpt);
+      const customer = await Customer.findOne({ _id: customerId, owner: req.user.id }, null, sessionOpt);
 
       if (!customer) {
         const err = new Error('Customer not found.');
@@ -151,6 +154,7 @@ exports.recordPayment = async (req, res, next) => {
       const updatedCustomer = await Customer.findOneAndUpdate(
         {
           _id: customer._id,
+          owner: req.user.id,
           $expr: {
             $gte: [
               { $subtract: ['$totalCredit', { $ifNull: ['$amountPaid', 0] }] },
@@ -171,6 +175,7 @@ exports.recordPayment = async (req, res, next) => {
         [
           {
             type: 'PAYMENT',
+            owner: req.user.id,
             amount: numericAmount,
             description:
               typeof description === 'string' && description.trim()
@@ -178,6 +183,8 @@ exports.recordPayment = async (req, res, next) => {
                 : `Udhaar repayment from ${customer.name}`,
             customer: customer._id,
             transactionDate: new Date(),
+            ...(typeof originalTranscript === 'string' && originalTranscript.trim() ? { originalTranscript: originalTranscript.trim() } : {}),
+            ...(detectedInputLanguage ? { detectedInputLanguage } : {}),
           },
         ],
         sessionOpt

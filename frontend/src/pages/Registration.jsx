@@ -1,0 +1,13 @@
+﻿import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { register } from '../services/api';
+import BrandLogo from '../components/BrandLogo';
+import './Auth.css';
+import ThemeToggle from '../components/ThemeToggle';
+export default function Registration({ onAuthenticated }) {
+  const [form, setForm] = useState({ ownerName: '', shopName: '', email: '', phone: '', password: '', confirmPassword: '' }); const [show, setShow] = useState(false); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  const update = (event) => setForm({ ...form, [event.target.name]: event.target.value });
+  const submit = async (event) => { event.preventDefault(); setError(''); if (form.password.length < 8) return setError('Password must contain at least 8 characters.'); if (form.password !== form.confirmPassword) return setError('Passwords do not match.'); setBusy(true); try { const { confirmPassword, ...payload } = form; const result = await register(payload); onAuthenticated(result.data); } catch (err) { setError(err.response?.data?.message || err.message || 'Unable to create account.'); } finally { setBusy(false); } };
+  return <main className="auth-page"><ThemeToggle className="auth-theme-toggle" /><form className="auth-card" onSubmit={submit}><BrandLogo className="auth-brand-logo" /><h1>Create your shop account</h1><p>Start managing sales, customers, and inventory</p>{error && <div className="auth-error" role="alert">{error}</div>}<label>Owner full name<input name="ownerName" autoComplete="name" required value={form.ownerName} onChange={update} /></label><label>Shop name<input name="shopName" required value={form.shopName} onChange={update} /></label><label>Email address<input name="email" type="email" autoComplete="email" required value={form.email} onChange={update} /></label><label>Phone number<input name="phone" type="tel" autoComplete="tel" required value={form.phone} onChange={update} /></label><label>Password<input name="password" type={show ? 'text' : 'password'} autoComplete="new-password" minLength="8" required value={form.password} onChange={update} /></label><label>Confirm password<span className="auth-password"><input name="confirmPassword" type={show ? 'text' : 'password'} autoComplete="new-password" required value={form.confirmPassword} onChange={update} /><button type="button" onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button></span></label><button className="auth-submit" disabled={busy}>{busy ? 'Creating account…' : 'Register'}</button><div className="auth-link">Already registered? <Link to="/login">Login</Link></div></form></main>;
+}
+

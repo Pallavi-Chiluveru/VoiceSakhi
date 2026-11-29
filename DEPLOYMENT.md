@@ -1,54 +1,68 @@
-# VoiceSakhi deployment
+# VoiceSakhi deployment guide
 
-This repository contains two deployable apps: `backend/` (Express API) and `frontend/` (Vite SPA). Deploy the API on Render and the frontend on Vercel. MongoDB Atlas credentials belong only in Render's environment settings.
+VoiceSakhi is configured as a Vite/React single-page app on Vercel, an Express API on Render, and MongoDB for persistence. No deployment was started as part of this audit.
 
-## 1. Prepare MongoDB Atlas
+## Configure MongoDB
 
-1. Create an Atlas project and cluster.
-2. Create a database user with a strong password and only the database permissions VoiceSakhi needs.
-3. In Network Access, allow the Render service's outbound IP addresses. If the Render plan does not provide fixed outbound IPs, follow Render and Atlas guidance for your plan; avoid leaving the database broadly reachable longer than necessary.
-4. Copy the cluster's **Drivers** connection string. Replace the username, password, and database name. URL-encode special characters in the password. Keep this URI private.
+Create or select the intended MongoDB database and create a database user with only the permissions the application needs. Configure network access for the Render service according to the selected Render plan. Put the MongoDB driver URI in Render's `MONGO_URI` setting. URL-encode reserved characters in the URI credentials. Never commit a real URI.
 
-## 2. Deploy the API to Render
+The application uses Mongoose models and indexes; there is no separate migration command or migration framework in this repository. Existing documents with no `owner` value are retained and are excluded from authenticated owner-scoped queries. Review and map legacy records deliberately before launch if they must be visible to a shop account. No database reset or destructive operation is part of deployment.
 
-1. Push the repository to a private or public GitHub repository. Check that `.env` files are ignored and do not stage them.
-2. In Render, create a Blueprint from the repository using the root `render.yaml`, or create a Web Service manually with:
-   - Root Directory: `backend`
-   - Build Command: `npm ci`
-   - Start Command: `npm start`
-   - Health Check Path: `/api/health`
-3. Add environment variables in Render (never commit their values):
-   - `NODE_ENV` = `production`
-   - `MONGO_URI` = the private Atlas connection string
-   - `CORS_ORIGINS` = the exact Vercel site origin, such as `https://your-app.vercel.app` (no path or trailing slash). Multiple origins may be comma-separated.
-4. Deploy. Wait for the deploy to finish and for `/api/health` to report HTTP 200 with `database: "connected"`.
-5. Copy the Render service URL, for example `https://your-service.onrender.com`.
+## Configure the Render API
 
-## 3. Deploy the frontend to Vercel
+Create a Render Web Service from the repository root blueprint (`render.yaml`) or configure it manually:
 
-1. Import the same repository into Vercel.
-2. Set **Root Directory** to `frontend` and use the Vite defaults: build command `npm run build`, output directory `dist`.
-3. Add the environment variable for Production (and Preview only if previews should call the API):
-   - `VITE_API_URL` = `https://your-service.onrender.com/api`
-4. Deploy or redeploy after setting the variable. Vite embeds `VITE_*` values at build time, so changing it requires a new frontend build.
-5. Copy the deployed Vercel origin and update Render's `CORS_ORIGINS` to that exact origin. Redeploy/restart the Render service if the dashboard does not apply the change automatically.
+- Root directory: `backend`
+- Build command: `npm ci`
+- Start command: `npm start`
+- Health check: `/api/health`
+- Runtime: Node.js
 
-## 4. Check the live deployment
+Set these variables in Render:
 
-1. Open `https://your-service.onrender.com/api/health`. Expect HTTP 200 and `database: "connected"`.
-2. Open the Vercel site, sign in if applicable, and load the dashboard, customers, sales, payments, transaction history, analytics, and inventory pages.
-3. In browser DevTools → Network, confirm API requests target the Render `/api/...` URL, succeed, and do not target `localhost`.
-4. Confirm the browser console has no CORS, network, or runtime errors. Test a harmless read first, then create a clearly identified test customer/product/transaction and remove only those test records through the app if appropriate.
-5. Test one financial write and verify its resulting record and customer balance in the app/Atlas. Avoid testing against real customer accounts.
+| Variable | Value |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `MONGO_URI` | Private MongoDB connection URI |
+| `JWT_SECRET` | Random secret of at least 32 characters |
+| `COOKIE_SAME_SITE` | `none` for the separate HTTPS Vercel and Render origins |
+| `CORS_ORIGINS` | Exact Vercel origin(s), comma-separated, with scheme and host only |
 
-## Common deployment errors
+The service binds to `0.0.0.0` and uses the platform-provided `PORT`. In production, loopback origins are filtered from the CORS allowlist. Do not add localhost to the Render production settings. Do not use a wildcard origin with credentialed requests. If Vercel preview deployments need API access, list only the specific preview origins that should be trusted.
 
-- **Render exits during startup / health returns 503:** check Render logs for `MONGO_URI`, Atlas database user/password, URL-encoded credentials, and Network Access allowlist. The health endpoint deliberately returns 503 until MongoDB is connected.
-- **Browser reports CORS blocked:** set `CORS_ORIGINS` to the exact deployed Vercel origin (scheme and hostname; no route path), then restart/redeploy Render. Preview domains need to be listed explicitly if they must access the API.
-- **Frontend reports `VITE_API_URL is required`:** add the Vercel environment variable with the Render API URL including `/api`, then trigger a new build.
-- **Frontend gets 404 for API calls:** check the Vercel variable includes `/api`; API routes are under that prefix.
-- **Vercel deep links return 404:** ensure `frontend/vercel.json` is included; it rewrites SPA routes to `index.html`.
-- **Render cannot find a package or start script:** verify the service Root Directory is `backend` (the Blueprint already sets it).
-- **Atlas authentication fails:** verify the Atlas database user (not your Atlas website login), database name, and URL-encoding of reserved password characters.
+After configuring the service, wait for the deployment and check `https://<render-service>/api/health`. It should return HTTP 200 and `database: "connected"`. It returns 503 until MongoDB is connected.
 
-Do not treat a successful build as a completed deployment. Deployment is complete only after both hosted services are live and the checks above pass.
+## Configure Vercel
+
+Import the repository into Vercel and set the project root to `frontend`. Use the Vite build command (`npm run build`) and output directory (`dist`). `frontend/vercel.json` rewrites SPA paths to the app entry so a direct route refresh serves the client application; client-side authentication still protects dashboard pages.
+
+Set the Vercel Production environment variable:
+
+| Variable | Value |
+| --- | --- |
+| `VITE_API_URL` | `https://<render-service>/api` |
+
+`VITE_API_URL` is public build configuration, not a secret. Vite embeds it in the frontend bundle; redeploy after changing it. Do not place private credentials in any `VITE_*` variable.
+
+Once the actual Vercel hostname is known, set Render `CORS_ORIGINS` to its exact origin (for example `https://shop.example`, without a path or trailing slash) and restart/redeploy the API. The repo does not currently identify the actual production Vercel or Render service URLs, so these values must be filled with the deployed hostnames.
+
+## Verify a deployment
+
+1. Check the Render health endpoint and Render startup logs.
+2. Open the Vercel public homepage, register a dedicated test shop, choose a language, sign out, sign in, and refresh the dashboard.
+3. In browser DevTools, confirm API calls use the Render URL, the session cookie is sent, CORS preflight succeeds, and there are no localhost requests or console errors.
+4. Use a dedicated test account to record a sale, credit, and payment; verify the customer balance and history, inventory, analytics, and logout behavior. Do not test against real customer records.
+5. Test English, Hindi, and Telugu using an HTTPS browser with microphone permission and installed speech recognition/TTS voices. Browser speech recognition and speech synthesis are browser-provided services; the app does not configure a cloud speech provider.
+6. Test the real Vercel origin against the Render allowlist. Automated local CORS tests cannot verify the hosted domains, cookie policy, DNS, or provider logs.
+
+## Troubleshooting
+
+- **Render health returns 503:** check the Render logs and `MONGO_URI`, database credentials, URI escaping, and MongoDB network access.
+- **CORS blocks the frontend:** set `CORS_ORIGINS` to the exact HTTPS frontend origin and restart the service. Include an origin explicitly only if it should be trusted.
+- **Frontend says `VITE_API_URL` is required:** set the variable in the relevant Vercel environment and rebuild.
+- **API calls reach localhost:** check the Vercel build environment and ensure `VITE_API_URL` ends in `/api`.
+- **A nested URL returns a Vercel 404:** confirm `frontend/vercel.json` is deployed with the project root set to `frontend`.
+- **Login works but a later API call is unauthorized:** inspect browser cookie settings and verify both services use HTTPS, `COOKIE_SAME_SITE=none`, credentials-enabled CORS, and the exact frontend origin.
+- **Speech output is unavailable or in the wrong language:** verify browser support and installed voices for `en-IN`, `hi-IN`, or `te-IN`; browser speech services vary by operating system and browser.
+
+Do not treat a successful build as a completed deployment. A release should be considered ready only after the live hosted checks and critical user flows pass.

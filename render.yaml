@@ -9,7 +9,11 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: COOKIE_SAME_SITE
+        value: none
       - key: MONGO_URI
         sync: false
+      - key: JWT_SECRET
+        generateValue: true
       - key: CORS_ORIGINS
         sync: false

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const productSchema = new mongoose.Schema({
+  owner: { type: require('mongoose').Schema.Types.ObjectId, ref: 'User', index: true, default: null },
   name: { type: String, required: [true, 'Product name is required'], trim: true },
   category: { type: String, required: [true, 'Category is required'], trim: true, default: 'General' },
   quantity: { type: Number, required: true, min: [0, 'Stock quantity cannot be negative'] },

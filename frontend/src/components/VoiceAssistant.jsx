@@ -13,8 +13,9 @@ import {
   Loader2,
 } from 'lucide-react';
 import { commandResponse, processVoiceCommand } from '../services/commandProcessor.js';
-import { adjustProductStock, getProductByName, getProducts } from '../services/api.js';
-import { VOICE_LANGUAGES, VOICE_SAMPLES, VOICE_TEXT } from '../data/voiceTranslations.js';
+import { adjustProductStock, getProductByName, getProducts, getCustomers, recordCustomerPayment } from '../services/api.js';
+import { VOICE_LANGUAGES, VOICE_SAMPLES, VOICE_SAMPLE_LABELS, VOICE_TEXT } from '../data/voiceTranslations.js';
+import { detectTranscriptLanguage, selectSpeechVoice } from '../services/voiceLanguage.js';
 import { createTransaction } from '../services/api.js';
 import './VoiceAssistant.css';
 
@@ -26,11 +27,10 @@ export default function VoiceAssistant({
   metrics,
   transactions,
 }) {
-  const [localLanguage, setLocalLanguage] = useState(selectedLanguage);
-  useEffect(() => setLocalLanguage(selectedLanguage), [selectedLanguage]);
-  const currentLanguage = VOICE_LANGUAGES.find((language) => language.appCode === localLanguage || language.code === localLanguage) || VOICE_LANGUAGES[0];
+  const [inputLanguage, setInputLanguage] = useState(() => localStorage.getItem('voicesakhi-input-language') || '');
+  const currentLanguage = VOICE_LANGUAGES.find((language) => language.appCode === inputLanguage) || VOICE_LANGUAGES[0];
   const speechLang = currentLanguage.code;
-  const strings = VOICE_TEXT[currentLanguage.appCode];
+  const strings = VOICE_TEXT[selectedLanguage] || VOICE_TEXT.en;
   const [status, setStatus] = useState(STATUS.READY);
   const [recognizedText, setRecognizedText] = useState('');
   const [commandResult, setCommandResult] = useState(null);
@@ -41,6 +41,9 @@ export default function VoiceAssistant({
   const [saveError, setSaveError] = useState('');
   const [inventoryResult, setInventoryResult] = useState('');
   const [ttsEnabled, setTtsEnabled] = useState(true);
+  const [ttsNotice, setTtsNotice] = useState('');
+  const responseLanguage = commandResult?.uiLanguage || selectedLanguage;
+  const responseStrings = VOICE_TEXT[responseLanguage] || VOICE_TEXT.en;
 
   const recognitionRef = useRef(null);
   const processingTimerRef = useRef(null);
@@ -54,23 +57,46 @@ export default function VoiceAssistant({
 
   const isSupported = Boolean(SpeechRecognitionAPI);
 
-  const speakResponse = useCallback(
-    (text) => {
-      if (!ttsEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
-        return;
-      }
-      try {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = speechLang;
-        utterance.rate = 0.98;
-        window.speechSynthesis.speak(utterance);
-      } catch {
-        // Ignore TTS playback errors silently
-      }
-    },
-    [speechLang, ttsEnabled]
-  );
+  const speakResponse = useCallback(async (text, language = inputLanguage) => {
+    if (!ttsEnabled) return;
+    const lang = ['en', 'hi', 'te'].includes(language) ? language : 'en';
+    if (typeof window === 'undefined' || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') {
+      setTtsNotice((VOICE_TEXT[selectedLanguage] || VOICE_TEXT.en).voiceUnavailable);
+      return;
+    }
+    const synthesis = window.speechSynthesis;
+    let voices = synthesis.getVoices();
+    if (!voices.length) {
+      voices = await new Promise((resolve) => {
+        let complete = false;
+        const finish = () => {
+          if (complete) return;
+          complete = true;
+          synthesis.removeEventListener?.('voiceschanged', onVoicesChanged);
+          resolve(synthesis.getVoices());
+        };
+        const onVoicesChanged = () => finish();
+        synthesis.addEventListener?.('voiceschanged', onVoicesChanged);
+        window.setTimeout(finish, 1200);
+      });
+    }
+    const voice = selectSpeechVoice(voices, lang);
+    if (!voice) {
+      setTtsNotice((VOICE_TEXT[selectedLanguage] || VOICE_TEXT.en).voiceUnavailable);
+      return;
+    }
+    setTtsNotice('');
+    try {
+      synthesis.cancel();
+      const utterance = new window.SpeechSynthesisUtterance(text);
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+      utterance.rate = 0.98;
+      synthesis.speak(utterance);
+    } catch {
+      setTtsNotice((VOICE_TEXT[selectedLanguage] || VOICE_TEXT.en).voiceUnavailable);
+    }
+  }, [inputLanguage, selectedLanguage, ttsEnabled]);
 
   useEffect(() => {
     return () => {
@@ -102,22 +128,39 @@ export default function VoiceAssistant({
       }
 
       processingTimerRef.current = setTimeout(async () => {
-        const result = processVoiceCommand(transcript, currentLanguage.appCode);
-        let replyText = commandResponse(result, metrics, transactions, currentLanguage.appCode);
+        const detectedLanguage = detectTranscriptLanguage(transcript, inputLanguage);
+        const result = { ...processVoiceCommand(transcript, detectedLanguage), language: detectedLanguage, uiLanguage: detectedLanguage, originalTranscript: transcript };
+        let spokenReply = commandResponse(result, metrics, transactions, detectedLanguage);
+        let replyText = result.requiresConfirmation
+          ? (VOICE_TEXT[detectedLanguage] || VOICE_TEXT.en).transactionConfirmation({ type: result.transactionType || result.intent, customer: result.customerName, amount: new Intl.NumberFormat(detectedLanguage === 'en' ? 'en-IN' : `${detectedLanguage}-IN`, { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(result.amount) })
+          : commandResponse(result, metrics, transactions, detectedLanguage);
+
         if (result.intent === 'CHECK_STOCK') {
           try {
             const response = await getProductByName(result.productName);
             const product = response.data;
-            replyText = `${product.name}: ${product.quantity} ${product.unit} available.`;
+            spokenReply = `${product.name}: ${product.quantity} ${product.unit} ${(VOICE_TEXT[detectedLanguage] || VOICE_TEXT.en).available}.`;
+            replyText = `${product.name}: ${product.quantity} ${product.unit} ${(VOICE_TEXT[detectedLanguage] || VOICE_TEXT.en).available}.`;
             setInventoryResult(replyText);
-          } catch (error) { replyText = error.message; setInventoryResult(replyText); }
+          } catch {
+            replyText = (VOICE_TEXT[detectedLanguage] || VOICE_TEXT.en).clarification;
+            spokenReply = (VOICE_TEXT[detectedLanguage] || VOICE_TEXT.en).clarification;
+            setInventoryResult(replyText);
+          }
         } else if (result.intent === 'SHOW_LOW_STOCK') {
           try {
             const response = await getProducts();
             const low = (response.data || []).filter((product) => Number(product.quantity) <= Number(product.minimumStock ?? 5));
-            replyText = low.length ? `Low stock: ${low.map((product) => `${product.name} (${product.quantity} ${product.unit})`).join(', ')}.` : 'No products are currently at or below minimum stock.';
+            const speechText = VOICE_TEXT[detectedLanguage] || VOICE_TEXT.en;
+            const uiText = VOICE_TEXT[detectedLanguage] || VOICE_TEXT.en;
+            spokenReply = low.length ? `${speechText.stock}: ${low.map((product) => `${product.name} (${product.quantity} ${product.unit})`).join(', ')}.` : speechText.noLowStock;
+            replyText = low.length ? `${uiText.stock}: ${low.map((product) => `${product.name} (${product.quantity} ${product.unit})`).join(', ')}.` : uiText.noLowStock;
             setInventoryResult(replyText);
-          } catch (error) { replyText = error.message; setInventoryResult(replyText); }
+          } catch {
+            replyText = (VOICE_TEXT[detectedLanguage] || VOICE_TEXT.en).clarification;
+            spokenReply = (VOICE_TEXT[detectedLanguage] || VOICE_TEXT.en).clarification;
+            setInventoryResult(replyText);
+          }
         } else {
           setInventoryResult('');
         }
@@ -125,16 +168,23 @@ export default function VoiceAssistant({
         setCommandResult(result);
         setAssistantReply(replyText);
         setStatus(STATUS.RESPONSE);
-        speakResponse(replyText);
+        speakResponse(spokenReply, detectedLanguage);
       }, 380);
     },
-    [metrics, transactions, speakResponse, currentLanguage.appCode]
+    [metrics, transactions, speakResponse, currentLanguage.appCode, inputLanguage, selectedLanguage]
   );
 
   const startListening = () => {
     setErrorMessage('');
     setSaveError('');
+    setTtsNotice('');
     setConfirmedState(null);
+
+    if (!inputLanguage) {
+      setStatus(STATUS.ERROR);
+      setErrorMessage(strings.selectSpeechLanguage);
+      return;
+    }
 
     if (!isSupported) {
       setStatus(STATUS.ERROR);
@@ -148,7 +198,7 @@ export default function VoiceAssistant({
 
     try {
       const recognition = new SpeechRecognitionAPI();
-      recognition.lang = speechLang;
+      recognition.lang = currentLanguage.code;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
       recognition.continuous = false;
@@ -180,21 +230,19 @@ export default function VoiceAssistant({
         switch (event.error) {
           case 'not-allowed':
           case 'service-not-allowed':
-            setErrorMessage(
-              'Microphone permission was denied. Please allow microphone access in your browser settings and try again.'
-            );
+            setErrorMessage(strings.micDenied);
             break;
           case 'no-speech':
             setErrorMessage(strings.retry);
             break;
           case 'audio-capture':
-            setErrorMessage('No microphone was found. Please connect a microphone and try again.');
+            setErrorMessage(strings.noMicrophone);
             break;
           case 'network':
-            setErrorMessage('Network error occurred during speech recognition. Please check your connection.');
+            setErrorMessage(strings.networkError);
             break;
           default:
-            setErrorMessage('Could not capture voice input. Please try again.');
+            setErrorMessage(strings.captureError);
         }
       };
 
@@ -210,7 +258,7 @@ export default function VoiceAssistant({
       recognition.start();
     } catch {
       setStatus(STATUS.ERROR);
-      setErrorMessage('Unable to start microphone. Please check browser permissions.');
+      setErrorMessage(strings.startError);
     }
   };
 
@@ -235,15 +283,39 @@ export default function VoiceAssistant({
     if (!commandKeyRef.current) commandKeyRef.current = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 
     try {
+      const commandLanguage = commandResult.language || inputLanguage;
+      const responseLanguage = commandResult.language || inputLanguage;
+      const responseStrings = VOICE_TEXT[responseLanguage] || VOICE_TEXT.en;
+      const speechStrings = VOICE_TEXT[commandLanguage] || VOICE_TEXT.en;
       if (commandResult.intent === 'ADD_STOCK') {
         const response = await getProductByName(commandResult.productName);
         const product = response.data;
         const stockUpdate = await adjustProductStock(product._id, Number(commandResult.amount), true);
         const updated = stockUpdate.data;
         setConfirmedState('yes');
-        speakResponse(`Confirmed. Added ${commandResult.amount} ${updated.unit} to ${updated.name}.`);
-        setInventoryResult(`${updated.name} now has ${updated.quantity} ${updated.unit} available.`);
-        setAssistantReply(`${updated.name} now has ${updated.quantity} ${updated.unit} available.`);
+        const stockReply = responseStrings.stockAdded({ amount: commandResult.amount, unit: updated.unit, name: updated.name });
+        speakResponse(speechStrings.stockAdded({ amount: commandResult.amount, unit: updated.unit, name: updated.name }), commandLanguage);
+        setInventoryResult(stockReply);
+        setAssistantReply(stockReply);
+        if (onTransactionSaved) await onTransactionSaved();
+        return;
+      }
+      if (commandResult.intent === 'PAYMENT') {
+        if (!commandResult.customerName) throw new Error(responseStrings.paymentCustomerRequired);
+        const response = await getCustomers();
+        const normalize = (value) => String(value || '').normalize('NFC').trim().toLocaleLowerCase();
+        const customer = (response.data || []).find((item) => normalize(item.name) === normalize(commandResult.customerName));
+        if (!customer) throw new Error(responseStrings.customerMissing({ customer: commandResult.customerName }));
+        await recordCustomerPayment(customer._id, {
+          amount: commandResult.amount,
+          description: commandResult.description || responseStrings.paymentSaved({ customer: customer.name, amount: commandResult.amount }),
+          originalTranscript: commandResult.originalTranscript,
+          detectedInputLanguage: commandLanguage,
+        });
+        setConfirmedState('yes');
+        const formattedPayment = new Intl.NumberFormat(commandLanguage === 'en' ? 'en-IN' : `${commandLanguage}-IN`, { style: 'currency', currency: 'INR' }).format(commandResult.amount);
+        setAssistantReply(responseStrings.paymentSaved({ customer: customer.name, amount: formattedPayment }));
+        speakResponse(speechStrings.paymentSaved({ customer: customer.name, amount: formattedPayment }), commandLanguage);
         if (onTransactionSaved) await onTransactionSaved();
         return;
       }
@@ -252,16 +324,23 @@ export default function VoiceAssistant({
         amount: commandResult.amount,
         description: commandResult.description || 'Voice Entry',
         customerName: commandResult.customerName || undefined,
+        originalTranscript: commandResult.originalTranscript,
+        detectedInputLanguage: commandLanguage,
         confirmed: true,
       }, commandKeyRef.current);
 
       setConfirmedState('yes');
-      speakResponse(strings.saved);
+      setAssistantReply(responseStrings.transactionSaved);
+      speakResponse(speechStrings.transactionSaved, commandLanguage);
       if (onTransactionSaved) {
         await onTransactionSaved();
       }
     } catch (err) {
-      setSaveError(err.message || 'Failed to save transaction to backend.');
+      const failedLanguage = commandResult.language || inputLanguage;
+      const failure = (VOICE_TEXT[commandResult.language || inputLanguage] || VOICE_TEXT.en).saveFailed;
+      setSaveError(failure);
+      setAssistantReply(failure);
+      speakResponse((VOICE_TEXT[failedLanguage] || VOICE_TEXT.en).saveFailed, failedLanguage);
     } finally {
       requestLockRef.current = false;
       setIsSaving(false);
@@ -317,6 +396,7 @@ export default function VoiceAssistant({
           {ttsEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
           <span>{ttsEnabled ? strings.voiceOn : strings.muted}</span>
         </button>
+        {ttsNotice && <span className="va-unsupported-note" role="status">{ttsNotice}</span>}
       </div>
 
       {/* Language selector */}
@@ -325,10 +405,10 @@ export default function VoiceAssistant({
           <button
             key={lang.code}
             type="button"
-            className={`va-lang-btn ${speechLang === lang.code ? 'active' : ''}`}
+            className={`va-lang-btn ${inputLanguage === lang.appCode ? 'active' : ''}`}
             onClick={() => {
-              setLocalLanguage(lang.appCode);
-              window.dispatchEvent(new CustomEvent('voicesakhi-language-change', { detail: lang.appCode }));
+              setInputLanguage(lang.appCode);
+              localStorage.setItem('voicesakhi-input-language', lang.appCode);
             }}
             disabled={isListening}
           >
@@ -387,7 +467,7 @@ export default function VoiceAssistant({
         <div className="va-error-box" role="alert">
           <AlertCircle size={18} />
           <div>
-            <strong>Microphone Issue</strong>
+            <strong>{strings.micIssue}</strong>
             <p>{errorMessage}</p>
           </div>
         </div>
@@ -397,11 +477,11 @@ export default function VoiceAssistant({
       {recognizedText && (
         <div className="va-panel va-recognized-box">
           <span className="va-panel-label">{strings.recognized}</span>
-          <p className="va-recognized-text">â€œ{recognizedText}â€</p>
+          <p className="va-recognized-text">{recognizedText}</p>
         </div>
       )}
 
-      {inventoryResult && <div className="va-panel va-recognized-box" role="status"><span className="va-panel-label">Inventory</span><p className="va-recognized-text">{inventoryResult}</p></div>}
+      {inventoryResult && <div className="va-panel va-recognized-box" role="status"><span className="va-panel-label">{strings.inventory}</span><p className="va-recognized-text">{inventoryResult}</p></div>}
 
       {/* Assistant response & detected intent details */}
       {status === STATUS.RESPONSE && commandResult && (
@@ -415,29 +495,33 @@ export default function VoiceAssistant({
 
           <p className="va-assistant-text">{assistantReply}</p>
 
-          {commandResult.requiresConfirmation && <p className="va-confirm-hint">{strings.askConfirmation}</p>}
+          {commandResult.requiresConfirmation && <p className="va-confirm-hint">{responseStrings.askConfirmation}</p>}
           {commandResult.requiresConfirmation && (
             <div className="va-details-grid">
               <div className="va-detail-item">
-                <span>{strings.detailType}</span>
+                <span>{responseStrings.detailType}</span>
                 <strong>{commandResult.transactionType || commandResult.intent}</strong>
               </div>
               <div className="va-detail-item">
-                <span>{strings.detailAmount}</span>
+                <span>{responseStrings.detailAmount}</span>
                 <strong>
                   {commandResult.amount !== null
-                    ? `â‚¹${commandResult.amount.toLocaleString('en-IN')}`
-                    : 'â€”'}
+                    ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(commandResult.amount)
+                    : '—'}
                 </strong>
               </div>
               <div className="va-detail-item">
-                <span>{strings.detailCustomer}</span>
+                <span>{responseStrings.detailCustomer}</span>
                 <strong>{commandResult.customerName || commandResult.productName || 'Walk-in Customer'}</strong>
               </div>
               <div className="va-detail-item">
-                <span>{strings.detailDescription}</span>
-                <strong>{commandResult.description || 'â€”'}</strong>
+                <span>{responseStrings.detailDescription}</span>
+                <strong>{commandResult.description || '—'}</strong>
               </div>
+              {commandResult.direction && <div className="va-detail-item">
+                <span>{responseStrings.direction}</span>
+                <strong>{commandResult.direction === 'CUSTOMER_OWES_SHOP' ? responseStrings.directionCredit : commandResult.direction === 'CUSTOMER_PAID_SHOP' ? responseStrings.directionPayment : responseStrings.directionSale}</strong>
+              </div>}
             </div>
           )}
 
@@ -445,7 +529,7 @@ export default function VoiceAssistant({
             <div className="va-error-box" role="alert" style={{ marginTop: '12px' }}>
               <AlertCircle size={16} />
               <div>
-                <strong>{strings.error}</strong>
+                  <strong>{strings.errorLabel}</strong>
                 <p>{saveError}</p>
               </div>
             </div>
@@ -455,14 +539,14 @@ export default function VoiceAssistant({
             confirmedState === 'yes' ? (
               <div className="va-success-banner" role="status">
                 <CheckCircle2 size={18} />
-                <span>{strings.savedStatus}</span>
+                <span>{VOICE_TEXT[commandResult.language || inputLanguage].savedStatus}</span>
                 <button
                   type="button"
                   className="va-retry-link"
                   onClick={handleReset}
                 >
                   <RotateCcw size={13} />
-                  New command
+                  {VOICE_TEXT[commandResult.language || inputLanguage].newCommand}
                 </button>
               </div>
             ) : (
@@ -476,12 +560,12 @@ export default function VoiceAssistant({
                   {isSaving ? (
                     <>
                       <Loader2 size={15} className="spin" />
-                      Saving...
+                      {responseStrings.saving}
                     </>
                   ) : (
                     <>
                       <Check size={16} />
-                      {strings.save}
+                      {responseStrings.save}
                     </>
                   )}
                 </button>
@@ -492,7 +576,7 @@ export default function VoiceAssistant({
                   disabled={isSaving}
                 >
                   <X size={16} />
-                  {strings.cancel}
+                  {responseStrings.cancel}
                 </button>
               </div>
             )
@@ -519,9 +603,9 @@ export default function VoiceAssistant({
             {strings.unsupported}
           </span>
         )}
-        <div className="va-samples-list">
-          <p className="va-sample-heading">{strings.prompt}</p>
-          {(VOICE_SAMPLES[currentLanguage.appCode] || VOICE_SAMPLES.en).map((cmd) => (
+        <div className={`va-samples-list va-samples-list--${inputLanguage}`}>
+          <p className="va-sample-heading">{inputLanguage ? `${strings.language}: ${currentLanguage.native} · ${VOICE_SAMPLE_LABELS[inputLanguage]}` : strings.selectSpeechLanguage}</p>
+          {(VOICE_SAMPLES[inputLanguage] || []).map((cmd) => (
             <button
               key={cmd}
               type="button"
@@ -532,7 +616,7 @@ export default function VoiceAssistant({
               }}
               disabled={isListening || isProcessing || isSaving}
             >
-              â€œ{cmd}â€
+              {cmd}
             </button>
           ))}
         </div>
@@ -540,3 +624,6 @@ export default function VoiceAssistant({
     </section>
   );
 }
+
+
+
