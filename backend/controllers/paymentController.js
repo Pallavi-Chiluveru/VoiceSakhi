@@ -1,0 +1,197 @@
+const Customer = require('../models/Customer');
+const Transaction = require('../models/Transaction');
+const { runWithTransaction } = require('../config/db');
+const mongoose = require('mongoose');
+const { getKolkataDayRange } = require('../utils/kolkataTime');
+
+/**
+ * GET /api/payments/summary
+ * Returns total outstanding credit, total collected today, and customer-wise breakdown.
+ */
+exports.getPaymentSummary = async (req, res, next) => {
+  try {
+    const { start: startOfDay, end: endOfDay } = getKolkataDayRange();
+
+    const [customers, todayPayments] = await Promise.all([
+      Customer.find().sort({ createdAt: -1 }),
+      Transaction.aggregate([
+        {
+          $match: {
+            type: 'PAYMENT',
+            transactionDate: { $gte: startOfDay, $lt: endOfDay },
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            totalCollected: { $sum: '$amount' },
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+    ]);
+
+    let totalOutstanding = 0;
+    let totalCredit = 0;
+    let totalAmountPaid = 0;
+
+    const customerBreakdown = customers.map((c) => {
+      const credit = c.totalCredit || 0;
+      const paid = c.amountPaid || 0;
+      const outstanding = Math.max(0, credit - paid);
+      totalOutstanding += outstanding;
+      totalCredit += credit;
+      totalAmountPaid += paid;
+
+      let status = 'paid';
+      if (outstanding > 0 && paid === 0) status = 'pending';
+      else if (outstanding > 0 && paid > 0) status = 'partial';
+
+      return {
+        _id: c._id,
+        name: c.name,
+        phone: c.phone,
+        totalCredit: credit,
+        amountPaid: paid,
+        outstandingBalance: outstanding,
+        status,
+        createdAt: c.createdAt,
+      };
+    });
+
+    const todayCollected =
+      todayPayments.length > 0 ? todayPayments[0].totalCollected : 0;
+    const todayPaymentCount =
+      todayPayments.length > 0 ? todayPayments[0].count : 0;
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        totalOutstanding,
+        totalCredit,
+        totalAmountPaid,
+        todayCollected,
+        todayPaymentCount,
+        customers: customerBreakdown,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+/**
+ * GET /api/payments/history
+ * Returns all PAYMENT transactions, newest first, with customer info.
+ */
+exports.getPaymentHistory = async (req, res, next) => {
+  try {
+    const payments = await Transaction.find({ type: 'PAYMENT' })
+      .populate('customer', 'name phone totalCredit amountPaid')
+      .sort({ transactionDate: -1 });
+
+    return res.status(200).json({
+      success: true,
+      count: payments.length,
+      data: payments,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+/**
+ * POST /api/payments/:customerId
+ * Records a repayment — delegates to customer controller logic to keep DRY.
+ * Validates amount, prevents overpayment, updates amountPaid, creates PAYMENT txn.
+ */
+exports.recordPayment = async (req, res, next) => {
+  try {
+    const { customerId } = req.params;
+    const { amount, description } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(customerId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid customer ID format.',
+      });
+    }
+
+    const numericAmount = Number(amount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Payment amount must be a positive number.',
+      });
+    }
+
+    const result = await runWithTransaction(async (session) => {
+      const sessionOpt = session ? { session } : {};
+      const customer = await Customer.findById(customerId, null, sessionOpt);
+
+      if (!customer) {
+        const err = new Error('Customer not found.');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      const outstanding = Math.max(
+        0,
+        (customer.totalCredit || 0) - (customer.amountPaid || 0)
+      );
+
+      if (numericAmount > outstanding) {
+        const err = new Error(
+          `Payment of ₹${numericAmount.toLocaleString('en-IN')} exceeds outstanding balance of ₹${outstanding.toLocaleString('en-IN')}.`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const updatedCustomer = await Customer.findOneAndUpdate(
+        {
+          _id: customer._id,
+          $expr: {
+            $gte: [
+              { $subtract: ['$totalCredit', { $ifNull: ['$amountPaid', 0] }] },
+              numericAmount,
+            ],
+          },
+        },
+        { $inc: { amountPaid: numericAmount } },
+        { new: true, ...sessionOpt }
+      );
+      if (!updatedCustomer) {
+        const err = new Error('Payment exceeds the current outstanding balance.');
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const [paymentTxn] = await Transaction.create(
+        [
+          {
+            type: 'PAYMENT',
+            amount: numericAmount,
+            description:
+              typeof description === 'string' && description.trim()
+                ? description.trim()
+                : `Udhaar repayment from ${customer.name}`,
+            customer: customer._id,
+            transactionDate: new Date(),
+          },
+        ],
+        sessionOpt
+      );
+
+      return { customer: updatedCustomer, paymentTransaction: paymentTxn };
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Payment recorded successfully.',
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};

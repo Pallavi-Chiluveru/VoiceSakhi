@@ -1,0 +1,63 @@
+export const VOICE_LANGUAGES = [
+  { code: 'en-IN', appCode: 'en', label: 'English (India)', native: 'English' },
+  { code: 'te-IN', appCode: 'te', label: 'Telugu', native: 'తెలుగు' },
+  { code: 'hi-IN', appCode: 'hi', label: 'Hindi', native: 'हिन्दी' },
+];
+
+export const VOICE_TEXT = {
+  en: {
+    ready: 'Ready to listen', listening: 'Listening…', processing: 'Understanding…', response: 'Response ready', error: 'Needs attention',
+    welcome: 'Welcome! Choose a voice command or tap the microphone.',
+    mic: 'Tap to speak', listeningHint: 'Listening… speak now', processingHint: 'Understanding your request…',
+    recognized: 'Recognized speech', assistant: 'VoiceSakhi', language: 'Voice language', voiceOn: 'Voice on', muted: 'Muted',
+    unsupported: 'Speech recognition is unavailable here. Try Chrome or Edge, or use a sample command.',
+    retry: 'I could not confidently understand that. Please try again, or use a short command with the amount and customer name.',
+    confirmSale: ({ description, customer, amount }) => `Record ${description}${customer ? ` for ${customer}` : ''} as a sale for ${amount}?`,
+    confirmCredit: ({ customer, amount }) => `Record ${customer ? `${customer} owing` : 'customer credit'} ${amount} as credit?`,
+    askConfirmation: 'Please review the details and confirm before I save this transaction.',
+    saved: 'Confirmed. The transaction was saved to your shop ledger.', save: 'Save transaction', cancel: 'Cancel', savedStatus: 'Saved and dashboard refreshed.',
+    saleQuery: ({ amount, count }) => `Today's sales total ${amount}, across ${count} transactions.`,
+    creditQuery: ({ amount }) => `Pending customer balances total ${amount}.`,
+    balance: ({ customer, amount }) => `${customer}'s outstanding balance is ${amount}.`,
+    repaymentHelp: 'To record a repayment, open Payments, choose the customer, enter the amount, and confirm it there.',
+    paymentQuery: ({ amount }) => `Payments collected today total ${amount}.`,
+    prompt: 'Try a sample command', detailType: 'Type', detailAmount: 'Amount', detailCustomer: 'Customer', detailDescription: 'Description',
+    unknown: 'I did not understand that command. Try asking about today’s sales or pending payments, or say “record a sale” or “record credit”.',
+  },
+  hi: {
+    ready: 'सुनने के लिए तैयार', listening: 'सुन रहा हूँ…', processing: 'समझ रहा हूँ…', response: 'जवाब तैयार', error: 'ध्यान दें',
+    welcome: 'नमस्ते! कमांड चुनें या बोलने के लिए माइक्रोफ़ोन दबाएँ।',
+    mic: 'बोलने के लिए दबाएँ', listeningHint: 'सुन रहा हूँ… बोलिए', processingHint: 'आपकी बात समझ रहा हूँ…',
+    recognized: 'पहचानी गई बात', assistant: 'वॉइससखी', language: 'बोलने की भाषा', voiceOn: 'आवाज़ चालू', muted: 'म्यूट',
+    unsupported: 'इस ब्राउज़र में वाक् पहचान उपलब्ध नहीं है। Chrome या Edge आज़माएँ, या नमूना कमांड चुनें।',
+    retry: 'मैं आपकी बात ठीक से नहीं समझ पाया। कृपया फिर से बोलें और रकम व ग्राहक का नाम साफ़ बताएँ।',
+    confirmSale: ({ description, customer, amount }) => `${customer ? `${customer} के लिए ` : ''}${description} की ${amount} की बिक्री दर्ज करूँ?`,
+    confirmCredit: ({ customer, amount }) => `${customer || 'ग्राहक'} का ${amount} उधार दर्ज करूँ?`,
+    askConfirmation: 'सेव करने से पहले विवरण जाँचकर पुष्टि करें।', saved: 'पुष्टि हो गई। लेन-देन दुकान के खाते में सेव हो गया।', save: 'लेन-देन सेव करें', cancel: 'रद्द करें', savedStatus: 'सेव हो गया और डैशबोर्ड अपडेट हुआ।',
+    saleQuery: ({ amount, count }) => `आज की कुल बिक्री ${amount} है। कुल ${count} लेन-देन हुए।`,
+    creditQuery: ({ amount }) => `ग्राहकों का कुल बकाया ${amount} है।`, balance: ({ customer, amount }) => `${customer} का बाकी बकाया ${amount} है।`,
+    repaymentHelp: 'भुगतान दर्ज करने के लिए Payments खोलें, ग्राहक चुनें, रकम भरें और पुष्टि करें।', paymentQuery: ({ amount }) => `आज कुल ${amount} भुगतान जमा हुआ।`,
+    prompt: 'नमूना कमांड आज़माएँ', detailType: 'प्रकार', detailAmount: 'रकम', detailCustomer: 'ग्राहक', detailDescription: 'विवरण', unknown: 'मैं यह कमांड नहीं समझ पाया। बिक्री या बकाया पूछें, या बिक्री अथवा उधार दर्ज करने को कहें।',
+  },
+  te: {
+    ready: 'వినడానికి సిద్ధంగా ఉంది', listening: 'వింటున్నాను…', processing: 'అర్థం చేసుకుంటున్నాను…', response: 'సమాధానం సిద్ధం', error: 'శ్రద్ధ అవసరం',
+    welcome: 'నమస్కారం! కమాండ్ ఎంచుకోండి లేదా మాట్లాడటానికి మైక్ నొక్కండి.',
+    mic: 'మాట్లాడటానికి నొక్కండి', listeningHint: 'వింటున్నాను… మాట్లాడండి', processingHint: 'మీ అభ్యర్థనను అర్థం చేసుకుంటున్నాను…',
+    recognized: 'గుర్తించిన మాట', assistant: 'వాయిస్‌సఖి', language: 'మాట్లాడే భాష', voiceOn: 'వాయిస్ ఆన్', muted: 'మ్యూట్',
+    unsupported: 'ఈ బ్రౌజర్‌లో స్పీచ్ రికగ్నిషన్ అందుబాటులో లేదు. Chrome లేదా Edge ప్రయత్నించండి, లేదా నమూనా కమాండ్ ఎంచుకోండి.',
+    retry: 'మీ మాట స్పష్టంగా అర్థం కాలేదు. దయచేసి మళ్లీ చెప్పండి; మొత్తం మరియు కస్టమర్ పేరు స్పష్టంగా పలకండి.',
+    confirmSale: ({ description, customer, amount }) => `${customer ? `${customer} కోసం ` : ''}${description} అమ్మకం ${amount}గా నమోదు చేయనా?`,
+    confirmCredit: ({ customer, amount }) => `${customer || 'కస్టమర్'} బాకీ ${amount}గా నమోదు చేయనా?`,
+    askConfirmation: 'సేవ్ చేసే ముందు వివరాలు చూసి నిర్ధారించండి.', saved: 'నిర్ధారించబడింది. లావాదేవీ షాప్ ఖాతాలో సేవ్ అయింది.', save: 'లావాదేవీ సేవ్ చేయి', cancel: 'రద్దు చేయి', savedStatus: 'సేవ్ అయింది, డాష్‌బోర్డ్ నవీకరించబడింది.',
+    saleQuery: ({ amount, count }) => `ఈరోజు అమ్మకాలు ${amount}. మొత్తం ${count} లావాదేవీలు జరిగాయి.`,
+    creditQuery: ({ amount }) => `కస్టమర్ల పెండింగ్ బాకీ మొత్తం ${amount}.`, balance: ({ customer, amount }) => `${customer} బాకీ మొత్తం ${amount}.`,
+    repaymentHelp: 'చెల్లింపు నమోదు చేయడానికి Payments తెరిచి, కస్టమర్ ఎంచుకుని, మొత్తాన్ని నమోదు చేసి నిర్ధారించండి.', paymentQuery: ({ amount }) => `ఈరోజు వసూలైన చెల్లింపులు ${amount}.`,
+    prompt: 'నమూనా కమాండ్ ప్రయత్నించండి', detailType: 'రకం', detailAmount: 'మొత్తం', detailCustomer: 'కస్టమర్', detailDescription: 'వివరణ', unknown: 'ఆ కమాండ్ అర్థం కాలేదు. అమ్మకాలు లేదా బాకీ గురించి అడగండి, లేదా అమ్మకం/బాకీ నమోదు చేయమని చెప్పండి.',
+  },
+};
+
+export const VOICE_SAMPLES = {
+  en: ['Record a sale for 200 rupees', 'Ravi owes me 500 rupees', 'Check today’s sales', 'Check pending payments', 'What is Ravi’s balance?', 'Ravi paid 300 rupees'],
+  hi: ['200 रुपये की बिक्री दर्ज करें', 'रवि के नाम 500 रुपये उधार लिखें', 'आज की बिक्री बताओ', 'कितना उधार बाकी है', 'रवि का बकाया कितना है', 'रवि ने 300 रुपये वापस दिए'],
+  te: ['200 రూపాయల అమ్మకం నమోదు చేయి', 'రవి పేరు మీద 500 రూపాయలు బాకీ నమోదు చేయి', 'ఈరోజు అమ్మకాలు ఎంత', 'పెండింగ్ చెల్లింపులు ఎంత', 'రవి బాకీ ఎంత', 'రవి 300 రూపాయలు చెల్లించాడు'],
+};

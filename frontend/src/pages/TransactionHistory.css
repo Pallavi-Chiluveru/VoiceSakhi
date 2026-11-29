@@ -1,0 +1,52 @@
+.history-page { display: grid; gap: 17px; }
+.history-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.history-heading h2 { margin: 0 0 5px; color: #172b4d; font-size: 1.25rem; }
+.history-heading p { margin: 0; color: #667085; font-size: .88rem; }
+.history-refresh, .history-clear { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 8px 12px; border: 1px solid #d8e2f0; border-radius: 9px; background: #fff; color: #245ac2; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.history-refresh:disabled { opacity: .6; cursor: wait; }
+.history-filters { display: grid; grid-template-columns: minmax(200px, 1.5fr) repeat(4, minmax(128px, 1fr)) auto; align-items: end; gap: 10px; padding: 15px; border: 1px solid #e5ebf3; border-radius: 13px; background: #fff; }
+.history-filters > label:not(.history-search) { display: grid; gap: 5px; color: #667085; font-size: .74rem; font-weight: 600; }
+.history-filters select, .history-filters input { box-sizing: border-box; width: 100%; min-width: 0; height: 39px; padding: 8px 9px; border: 1px solid #dce4ef; border-radius: 8px; background: #fff; color: #283b58; font: inherit; font-size: .82rem; }
+.history-search { position: relative; display: flex; align-items: center; }
+.history-search svg { position: absolute; left: 11px; color: #8190a6; }
+.history-search input { padding-left: 36px; }
+.history-clear { color: #56657b; font-size: .82rem; }
+.history-results-line { display: flex; justify-content: space-between; color: #667085; font-size: .82rem; }
+.history-table-wrap { overflow-x: auto; border: 1px solid #e5ebf3; border-radius: 13px; background: #fff; }
+.history-table { width: 100%; border-collapse: collapse; text-align: left; }
+.history-table th { padding: 12px 15px; background: #f7f9fc; color: #667085; font-size: .73rem; font-weight: 650; white-space: nowrap; }
+.history-table td { padding: 13px 15px; border-top: 1px solid #edf0f5; color: #34445e; font-size: .84rem; }
+.history-table tbody tr:hover { background: #fbfcff; }
+.history-type { display: inline-flex; align-items: center; padding: 4px 8px; border-radius: 20px; font-size: .7rem; font-weight: 750; letter-spacing: .025em; }
+.history-type-sale { background: #e9f7ef; color: #21804a; }
+.history-type-credit { background: #fff4df; color: #9a6500; }
+.history-type-payment { background: #eaf2ff; color: #285db3; }
+.history-customer { min-width: 130px; font-weight: 650; color: #243954 !important; }
+.history-description { min-width: 160px; max-width: 280px; }
+.history-date { min-width: 145px; white-space: nowrap; }
+.history-amount-col { text-align: right !important; white-space: nowrap; }
+.history-amount { color: #1e3e71 !important; font-weight: 700; }
+.history-details-button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px; border: 0; border-radius: 7px; background: transparent; color: #2864c5; font: inherit; font-size: .8rem; cursor: pointer; }
+.history-details-button:hover { background: #edf4ff; }
+.history-empty { height: 120px; text-align: center; color: #78869a !important; }
+.history-pagination { display: flex; align-items: center; justify-content: space-between; color: #667085; font-size: .83rem; }
+.history-pagination > div { display: flex; gap: 8px; }
+.history-pagination button { display: inline-flex; align-items: center; gap: 4px; padding: 8px 10px; border: 1px solid #dce4ef; border-radius: 8px; background: #fff; color: #34445e; font: inherit; cursor: pointer; }
+.history-pagination button:disabled { opacity: .45; cursor: not-allowed; }
+.history-message { min-height: 230px; display: flex; align-items: center; justify-content: center; gap: 10px; color: #667085; }
+.history-error { color: #ad3333; }
+.history-error button { padding: 7px 10px; border: 1px solid #f0b8b8; border-radius: 7px; background: #fff; color: #a32828; cursor: pointer; }
+.history-modal-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: rgba(19, 37, 65, .42); }
+.history-modal { width: min(100%, 480px); padding: 22px; border: 1px solid #e5ebf3; border-radius: 15px; background: #fff; box-shadow: 0 20px 60px rgba(20, 40, 75, .22); }
+.history-modal-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.history-modal-heading h3 { margin: 0 0 10px; color: #17345e; font-size: 1.12rem; }
+.history-modal-close { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: #f2f5f9; color: #51627a; cursor: pointer; }
+.history-detail-list { display: grid; gap: 0; margin: 18px 0; }
+.history-detail-list > div { display: grid; grid-template-columns: 135px 1fr; gap: 10px; padding: 11px 0; border-bottom: 1px solid #edf0f5; }
+.history-detail-list dt { color: #667085; font-size: .83rem; }
+.history-detail-list dd { margin: 0; color: #283b58; font-size: .86rem; font-weight: 600; overflow-wrap: anywhere; }
+.history-detail-list .history-id { font-size: .76rem; font-weight: 450; }
+.history-modal-done { width: 100%; padding: 10px; border: 0; border-radius: 8px; background: #2868d7; color: white; font: inherit; font-weight: 650; cursor: pointer; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+@media (max-width: 1050px) { .history-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); } .history-search { grid-column: span 2; } }
+@media (max-width: 650px) { .history-page { gap: 13px; } .history-heading { align-items: flex-start; } .history-heading p { line-height: 1.45; } .history-refresh { padding: 8px; font-size: .8rem; } .history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 11px; gap: 9px; } .history-search { grid-column: 1 / -1; } .history-clear { min-height: 39px; } .history-results-line { font-size: .76rem; } .history-table { min-width: 760px; } .history-table th, .history-table td { padding: 11px 12px; } .history-pagination button { padding: 7px; font-size: .78rem; } .history-modal { padding: 17px; } .history-detail-list > div { grid-template-columns: 115px 1fr; } }
