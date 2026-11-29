@@ -11,7 +11,7 @@
   position: sticky;
   top: 0;
   z-index: 40;
-  height: var(--navbar-height);
+  min-height: var(--navbar-height);
   background-color: var(--bg-surface);
   border-bottom: 1px solid var(--border);
   padding: 0 28px;
@@ -195,14 +195,14 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 82px;
+  min-height: 104px;
   margin: 0 0 10px;
   text-decoration: none;
 }
 
 .sidebar-brand .brand-logo-image {
-  width: 72px;
-  height: 72px;
+  width: 92px;
+  height: 92px;
 }
 
 .sidebar-backdrop {

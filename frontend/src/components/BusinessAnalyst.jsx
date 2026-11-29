@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { ArrowUpRight, Bot, Send, Sparkles } from 'lucide-react';
 import api from '../services/api.js';
 import './BusinessAnalyst.css';
@@ -10,6 +12,14 @@ const copy = {
   te: { title: 'AI వ్యాపార విశ్లేషకుడు', subtitle: 'మీ దుకాణానికి తెలివైన సలహాదారు', welcome: 'నమస్కారం! నేను VoiceSakhi వ్యాపార విశ్లేషకుడిని. అమ్మకాలు, కస్టమర్లు, నిల్వలు మరియు వ్యాపార పనితీరును అర్థం చేసుకోవడంలో సహాయపడతాను. ఈరోజు మీరు ఏమి తెలుసుకోవాలనుకుంటున్నారు?', placeholder: 'అమ్మకాలు, కస్టమర్లు లేదా నిల్వల గురించి అడగండి…', send: 'విశ్లేషణ అడగండి', suggestions: ['ఈరోజు మొత్తం అమ్మకాలు ఎంత?', 'ఈ వారాన్ని గత వారంతో పోల్చండి', 'ఎక్కువ బాకీ ఉన్న కస్టమర్లు ఎవరు?', 'ఏ ఉత్పత్తుల నిల్వ తక్కువగా ఉంది?'], loading: 'దుకాణ రికార్డులను పరిశీలిస్తోంది…', error: 'విశ్లేషణను లోడ్ చేయలేకపోయాను. మళ్లీ ప్రయత్నించండి.', facts: 'మీ దుకాణ రికార్డుల నుంచి', chart: 'రోజువారీ అమ్మకాలు' },
 };
 const money = (value, language) => new Intl.NumberFormat(language === 'en' ? 'en-IN' : `${language}-IN`, { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(value) || 0);
+
+function normalizeAnswer(answer) {
+  return String(answer || '')
+    .replace(/^\s*```(?:markdown|md)?\s*/i, '')
+    .replace(/\s*```\s*$/, '')
+    .replace(/\bINR\s*(?=\d)/gi, '₹')
+    .replace(/\bRs\.?\s*(?=\d)/gi, '₹');
+}
 
 function InsightCards({ items, language, strings }) {
   const insights = useMemo(() => items.flatMap(({ tool, result }) => {
@@ -56,7 +66,7 @@ export default function BusinessAnalyst({ selectedLanguage = 'en' }) {
     <header className="ba-header"><div className="ba-mark"><Bot size={23} /></div><div><span className="ba-kicker"><Sparkles size={14} /> VoiceSakhi</span><h2>{strings.title}</h2><p>{strings.subtitle}</p></div><span className="ba-readonly"><ArrowUpRight size={14} /> Read only</span></header>
     <div className="ba-chat" aria-live="polite">
       {messages.length === 0 && <div className="ba-welcome"><div className="ba-welcome-icon"><Sparkles size={22} /></div><p>{strings.welcome}</p><span>{strings.facts}</span><div className="ba-suggestions">{strings.suggestions.map((suggestion) => <button key={suggestion} type="button" onClick={() => sendQuestion(suggestion)} disabled={loading}>{suggestion}</button>)}</div></div>}
-      {messages.map((message, index) => <article key={`${index}-${message.role}`} className={`ba-message ba-message--${message.role}`}><b>{message.role === 'user' ? (language === 'te' ? 'మీరు' : language === 'hi' ? 'आप' : 'You') : 'VoiceSakhi'}</b><p>{message.text}</p>{message.data && <InsightCards items={message.data} language={language} strings={strings} />}</article>)}
+      {messages.map((message, index) => <article key={`${index}-${message.role}`} className={`ba-message ba-message--${message.role}`}><b>{message.role === 'user' ? (language === 'te' ? 'మీరు' : language === 'hi' ? 'आप' : 'You') : 'VoiceSakhi'}</b>{message.role === 'assistant' ? <div className="ba-answer"><ReactMarkdown remarkPlugins={[remarkGfm]}>{normalizeAnswer(message.text)}</ReactMarkdown></div> : <p className="ba-user-text">{message.text}</p>}{message.data && <InsightCards items={message.data} language={language} strings={strings} />}</article>)}
       {loading && <div className="ba-loading"><span />{strings.loading}</div>}
       {error && <p className="ba-error" role="alert">{error}</p>}
     </div>

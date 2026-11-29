@@ -15,9 +15,9 @@
 .navbar-brand-link {
   display: inline-flex;
   align-items: center;
-  width: 68px;
-  height: 68px;
-  flex: 0 0 68px;
+  width: 82px;
+  height: 76px;
+  flex: 0 0 82px;
 }
 
 .home-brand .brand-logo-image {
@@ -39,13 +39,13 @@
 
 @media (max-width: 960px) {
   .brand-logo-image { width: 62px; height: 62px; }
-  .navbar-brand-link { width: 62px; height: 62px; flex-basis: 62px; }
+  .navbar-brand-link { width: 76px; height: 68px; flex-basis: 76px; }
   .home-brand .brand-logo-image { width: 94px; height: 94px; }
 }
 
 @media (max-width: 640px) {
-  .brand-logo-image { width: 54px; height: 54px; }
-  .navbar-brand-link { width: 54px; height: 54px; flex-basis: 54px; }
+  .brand-logo-image { width: 58px; height: 58px; }
+  .navbar-brand-link { width: 66px; height: 62px; flex-basis: 66px; }
   .home-brand .brand-logo-image { width: 76px; height: 76px; }
   .auth-brand-logo, .language-onboarding-logo { width: 136px; height: 136px; }
 }
