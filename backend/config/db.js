@@ -6,12 +6,10 @@ const mongoose = require('mongoose');
 async function connectDB() {
   const mongoUri = process.env.MONGO_URI;
 
-  if (!mongoUri) {
-    throw new Error('MONGO_URI is required. Set it in the deployment environment or local .env file.');
-  }
+  const uri = mongoUri || 'mongodb://mongodb:27017/voicesakhi';
 
   try {
-    const conn = await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 10000 });
+    const conn = await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
     console.log(`MongoDB connected: ${conn.connection.host}`);
   } catch (error) {
     throw new Error(`MongoDB connection failed: ${error.message}`);

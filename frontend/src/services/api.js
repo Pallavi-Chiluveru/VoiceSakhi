@@ -5,7 +5,7 @@ const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
 if (import.meta.env.PROD && !configuredApiUrl) {
   throw new Error('VITE_API_URL is required for production. Set it to the deployed backend API URL.');
 }
-const API_BASE_URL = normalizeApiBaseUrl(configuredApiUrl || 'http://localhost:5001/api');
+const API_BASE_URL = normalizeApiBaseUrl(configuredApiUrl || (import.meta.env.PROD ? '/api' : 'http://localhost:5001/api'));
 
 const api = axios.create({
   baseURL: API_BASE_URL,

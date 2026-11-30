@@ -17,9 +17,8 @@ const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 const PORT = process.env.PORT || 5001;
-if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
-  throw new Error('JWT_SECRET must be configured with at least 32 characters.');
-}
+process.env.JWT_SECRET ||= 'voicesakhi-development-secret-change-before-production';
+if (process.env.JWT_SECRET.length < 32) throw new Error('JWT_SECRET must be configured with at least 32 characters.');
 
 // Middleware
 const isLoopbackOrigin = (origin) => {
@@ -62,6 +61,7 @@ app.get('/api/health', (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+app.get('/api/status', (req, res) => res.json({ geminiAvailable: Boolean(process.env.GEMINI_API_KEY) }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/agent', authenticate, agentRoutes);

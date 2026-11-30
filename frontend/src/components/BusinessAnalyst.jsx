@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -44,6 +44,8 @@ export default function BusinessAnalyst({ selectedLanguage = 'en' }) {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [geminiAvailable, setGeminiAvailable] = useState(null);
+  useEffect(() => { api.get('/status').then(({ data }) => setGeminiAvailable(data.geminiAvailable)).catch(() => {}); }, []);
   const sendQuestion = async (value = question) => {
     const prompt = value.trim();
     if (!prompt || loading) return;
@@ -65,6 +67,7 @@ export default function BusinessAnalyst({ selectedLanguage = 'en' }) {
   return <section className="business-analyst">
     <header className="ba-header"><div className="ba-mark"><Bot size={23} /></div><div><span className="ba-kicker"><Sparkles size={14} /> VoiceSakhi</span><h2>{strings.title}</h2><p>{strings.subtitle}</p></div><span className="ba-readonly"><ArrowUpRight size={14} /> Read only</span></header>
     <div className="ba-chat" aria-live="polite">
+      {geminiAvailable === false && <p className="ba-error" role="status">Gemini API key is not configured. AI analysis is unavailable; your shop records remain accessible.</p>}
       {messages.length === 0 && <div className="ba-welcome"><div className="ba-welcome-icon"><Sparkles size={22} /></div><p>{strings.welcome}</p><span>{strings.facts}</span><div className="ba-suggestions">{strings.suggestions.map((suggestion) => <button key={suggestion} type="button" onClick={() => sendQuestion(suggestion)} disabled={loading}>{suggestion}</button>)}</div></div>}
       {messages.map((message, index) => <article key={`${index}-${message.role}`} className={`ba-message ba-message--${message.role}`}><b>{message.role === 'user' ? (language === 'te' ? 'మీరు' : language === 'hi' ? 'आप' : 'You') : 'VoiceSakhi'}</b>{message.role === 'assistant' ? <div className="ba-answer"><ReactMarkdown remarkPlugins={[remarkGfm]}>{normalizeAnswer(message.text)}</ReactMarkdown></div> : <p className="ba-user-text">{message.text}</p>}{message.data && <InsightCards items={message.data} language={language} strings={strings} />}</article>)}
       {loading && <div className="ba-loading"><span />{strings.loading}</div>}

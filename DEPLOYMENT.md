@@ -1,5 +1,13 @@
 # VoiceSakhi deployment guide
 
+## Run with Docker Compose
+
+Prerequisites: Docker Desktop with Compose. From the repository root, optionally copy `.env.example` to `.env`, set `JWT_SECRET` to a random value (at least 32 characters), and set `GEMINI_API_KEY` only if AI features are wanted. Neither file nor key is required to start locally. Start the complete application with `docker compose up --build`, then open http://localhost:3000. The frontend proxies `/api` requests to Express on the Compose network; MongoDB data persists in the `mongodb_data` volume. Stop with `docker compose down`; add `-v` only if you intend to delete the database volume.
+
+The API health endpoint is http://localhost:3000/api/health. If Gemini is not configured, the dashboard and shop features remain usable; AI Business Analyst reports its missing key and Gemini Live reports service unavailability. Add `GEMINI_API_KEY` to `.env` and recreate the backend (`docker compose up -d --force-recreate backend`) to enable Gemini.
+
+For local development without Docker, start MongoDB separately, then in `backend` run `npm ci` and `npm start` with `MONGO_URI=mongodb://localhost:27017/voicesakhi`. In another terminal run `npm ci` and `npm run dev` in `frontend`; Vite serves the UI at http://localhost:5173 and the API defaults to http://localhost:5001/api. `JWT_SECRET` has a development-only default; set a private value for any shared deployment.
+
 VoiceSakhi is configured as a Vite/React single-page app on Vercel, an Express API on Render, and MongoDB for persistence. No deployment was started as part of this audit.
 
 ## Configure MongoDB
